@@ -8,7 +8,8 @@
 
 A lightweight, dependency-free web dashboard and dynamic SVG card generator for tracking GitHub release download statistics across public repositories.
 
-🔗 **Live Web Dashboard:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)  
+🔗 **Live Web Dashboard:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)
+🔗 **Live Web Dashboard:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app)  
 🖼️ **Live SVG API:** `https://releasesstats.vercel.app/api/card`
 
 ### ✨ Web Dashboard Features
@@ -94,7 +95,8 @@ If you want to deploy your own instance of the SVG card endpoint:
 
 Лёгкий однофайловый веб-дашборд и генератор динамических SVG-карточек для просмотра статистики скачиваний релизов по любым публичным репозиториям на GitHub.
 
-🔗 **Открыть веб-дашборд:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)  
+🔗 **Открыть веб-дашборд:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)
+🔗 **Открыть веб-дашборд:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app)
 🖼️ **Сервис SVG-карточек:** `https://releasesstats.vercel.app/api/card`
 
 ### ✨ Возможности веб-дашборда
@@ -110,6 +112,24 @@ If you want to deploy your own instance of the SVG card endpoint:
 ### 🖼️ Динамические SVG-карточки для README (Vercel)
 
 Встраивайте актуальную статистику скачиваний релизов прямо в `README.md` вашего профиля или репозитория с помощью serverless-функции на Vercel (`/api/card`). Поскольку GitHub блокирует ссылки внутри одного SVG-файла (`<img>`), справа от основной карточки можно разместить 3 отдельные кликабельные мини-карточки (`view=mini` + `go=1`), ведущие на конкретные репозитории и релизы.
+
+#### Пример
+
+<p align="left">
+  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay">
+    <img align="left" src="https://releasesstats.vercel.app/api/card?user=c7ay&theme=dark&lang=en" alt="Releases • c7ay" />
+  </a>
+  <a href="https://releasesstats.vercel.app/api/card?user=c7ay&pick=top1&go=1">
+    <img src="https://releasesstats.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&lang=en" alt="Top #1 Repo" />
+  </a><br/>
+  <a href="https://releasesstats.vercel.app/api/card?user=c7ay&pick=latest&go=1">
+    <img src="https://releasesstats.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&lang=en" alt="Latest Release" />
+  </a><br/>
+  <a href="https://releasesstats.vercel.app/api/card?user=c7ay&pick=top2&go=1">
+    <img src="https://releasesstats.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&lang=en" alt="Top #2 Repo" />
+  </a>
+</p>
+<br clear="left"/>
 
 #### Параметры URL
 
