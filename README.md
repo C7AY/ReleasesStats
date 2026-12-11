@@ -9,7 +9,7 @@
 A lightweight, dependency-free web dashboard and dynamic SVG card generator for tracking GitHub release download statistics across public repositories.
 
 🔗 **Live Web Dashboard:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)
-🔗 **Live Web Dashboard:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app)  
+🔗 **Live Web Dashboard:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app) 
 🖼️ **Live SVG API:** `https://releasesstats.vercel.app/api/card`
 
 ### ✨ Web Dashboard Features
@@ -50,9 +50,13 @@ Embed live release download stats directly into your GitHub profile or repositor
 | :--- | :--- | :--- | :--- |
 | `user` | **Yes** | — | GitHub username or organization login. |
 | `repo` | No | — | Repository name. If omitted, aggregates release stats across all public repositories of `user`. |
-| `theme` | No | `dark` | Color theme: `dark` (Primer / Radical accent) or `light` (GitHub Light). |
+| `theme` | No | `dark` | Color theme: `dark` (GitHub Dark), `light` (GitHub Light), or `dimmed` (GitHub Dark Dimmed). |
+| `accent` | No | — | Accent color for title, icons, and progress ring: preset (`pink`, `blue`, `green`, `purple`, `orange`, `red`, `cyan`, `gold`) or HEX without `#` (e.g. `3fb950`). |
+| `icon` | No | — | Custom icon color (preset or HEX without `#`). |
+| `bg` | No | — | Custom background HEX without `#` (e.g. `161b22`). |
+| `border` | No | — | Custom border HEX without `#` (e.g. `30363d`). |
 | `lang` | No | `en` | Card language: `en` (English) or `ru` (Russian). |
-| `view` | No | `card` | Card layout: `card` (`495x195` summary card) or `mini` (`315x59` compact clickable card). |
+| `view` | No | `card` | Card layout: `card` (`495x195` summary card) or `mini` (`315x62` compact clickable card). |
 | `pick` | No | `top1` | Target for `view=mini` or `go=1`: `top1`, `top2`, `top3` (top repos by downloads), `latest` (newest release), or `popular` (most downloaded release). |
 | `go` | No | `0` | Pass `go=1` in `<a href="...">` to dynamically redirect (`302`) to the resolved GitHub repository or release tag page. |
 
@@ -89,6 +93,7 @@ If you want to deploy your own instance of the SVG card endpoint:
 2. Add a `GITHUB_TOKEN` environment variable in **Project Settings → Environment Variables** (a Personal Access Token with read-only access to public repositories) to raise the GitHub API limit from **60** to **5,000 requests/hour**, then redeploy.
 3. Replace `releasesstats.vercel.app` in the snippets above with your Vercel domain.
 
+
 ---
 
 ## Русский
@@ -96,7 +101,7 @@ If you want to deploy your own instance of the SVG card endpoint:
 Лёгкий однофайловый веб-дашборд и генератор динамических SVG-карточек для просмотра статистики скачиваний релизов по любым публичным репозиториям на GitHub.
 
 🔗 **Открыть веб-дашборд:** [https://c7ay.github.io/ReleasesStats/](https://c7ay.github.io/ReleasesStats/)
-🔗 **Открыть веб-дашборд:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app)
+🔗 **Открыть веб-дашборд:** [https://releasesstats.vercel.app](https://releasesstats.vercel.app) 
 🖼️ **Сервис SVG-карточек:** `https://releasesstats.vercel.app/api/card`
 
 ### ✨ Возможности веб-дашборда
@@ -131,15 +136,20 @@ If you want to deploy your own instance of the SVG card endpoint:
 </p>
 <br clear="left"/>
 
+
 #### Параметры URL
 
 | Параметр | Обязательный | По умолчанию | Описание |
 | :--- | :--- | :--- | :--- |
 | `user` | **Да** | — | Логин пользователя или организации на GitHub. |
 | `repo` | Нет | — | Название репозитория. Если не указано, собирается суммарная статистика по всем публичным репозиториям пользователя. |
-| `theme` | Нет | `dark` | Тема оформления: `dark` (тёмная с ярким акцентом) или `light` (светлая GitHub Primer). |
+| `theme` | Нет | `dark` | Тема оформления: `dark` (тёмная GitHub Dark), `light` (светлая GitHub Light) или `dimmed` (GitHub Dark Dimmed). |
+| `accent` | Нет | — | Акцентный цвет заголовка, иконок и кольца: пресет (`pink`, `blue`, `green`, `purple`, `orange`, `red`, `cyan`, `gold`) или HEX без `#` (например, `3fb950`). |
+| `icon` | Нет | — | Отдельный цвет иконок (пресет или HEX без `#`). |
+| `bg` | Нет | — | Свой цвет фона в HEX без `#` (например, `161b22`). |
+| `border` | Нет | — | Свой цвет рамки в HEX без `#` (например, `30363d`). |
 | `lang` | Нет | `en` | Язык подписей на карточке: `en` (английский) или `ru` (русский). |
-| `view` | Нет | `card` | Формат карточки: `card` (основная `495x195`) или `mini` (компактная кликабельная мини-карточка `315x59`). |
+| `view` | Нет | `card` | Формат карточки: `card` (основная `495x195`) или `mini` (компактная кликабельная мини-карточка `315x62`). |
 | `pick` | Нет | `top1` | Выбор цели для `view=mini` или `go=1`: `top1`, `top2`, `top3` (топ репозиториев по скачиваниям), `latest` (самый свежий релиз), `popular` (самый популярный релиз). |
 | `go` | Нет | `0` | Передайте `go=1` в ссылке `<a href="...">`, чтобы автоматически перенаправлять пользователя (`302`) на страницу нужного репозитория или тега релиза на GitHub. |
 
