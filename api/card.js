@@ -1330,7 +1330,7 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
     })
     : null;
 
-  const pinWidth = parseWidth(query.w || query.width, 405, 280, 600);
+  const pinWidth = parseWidth(query.w || query.width, 411, 280, 600);
   const svg = renderPinCardSvg({
     repoName: repoData.name || targetRepo,
     description: query.desc !== undefined ? String(query.desc).trim() : (repoData.description || ''),
