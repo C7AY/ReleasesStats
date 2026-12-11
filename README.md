@@ -88,17 +88,6 @@ If you want to deploy your own instance of the SVG card endpoint:
 2. Add a `GITHUB_TOKEN` environment variable in **Project Settings → Environment Variables** (a Personal Access Token with read-only access to public repositories) to raise the GitHub API limit from **60** to **5,000 requests/hour**, then redeploy.
 3. Replace `releasesstats.vercel.app` in the snippets above with your Vercel domain.
 
-### 🛠️ Local Usage
-
-The web dashboard requires no installation or build tools:
-
-```bash
-git clone https://github.com/c7ay/ReleasesStats.git
-cd ReleasesStats
-```
-
-Open `index.html` directly in any modern browser.
-
 ---
 
 ## Русский
@@ -167,13 +156,3 @@ Open `index.html` directly in any modern browser.
 2. В разделе **Project Settings → Environment Variables** добавьте переменную `GITHUB_TOKEN` (Personal Access Token с правами чтения публичных репозиториев), чтобы увеличить лимит GitHub API с **60** до **5 000 запросов в час**, затем выполните **Redeploy**.
 3. Замените `releasesstats.vercel.app` в примерах выше на ваш домен Vercel.
 
-### 🛠️ Локальный запуск
-
-Веб-дашборд не требует сборки и установки зависимостей:
-
-```bash
-git clone https://github.com/c7ay/ReleasesStats.git
-cd ReleasesStats
-```
-
-Просто откройте файл `index.html` в любом современном браузере.
