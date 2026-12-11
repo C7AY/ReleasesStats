@@ -1,4 +1,5 @@
 const API_BASE = 'https://api.github.com';
+const WEB_BASE = 'https://github.com';
 
 const THEMES = {
   dark: {
@@ -33,12 +34,19 @@ const I18N = {
     titleUser: 'Releases • {name}',
     totalDownloads: 'Total Downloads',
     totalReleases: 'Total Releases',
-    reposWithReleases: 'Repos w/ Releases',
+    reposWord: 'repos',
     topRepo: 'Top Repository',
     latestRelease: 'Latest Release',
     mostPopular: 'Most Popular',
     ringTopRepo: 'Top Repo',
     ringLatestShare: 'Latest Share',
+    miniLatest: 'LATEST RELEASE',
+    miniPopular: 'MOST POPULAR',
+    miniTopRank: 'TOP #{rank} REPO',
+    miniRepo: 'REPOSITORY',
+    miniDownloads: '{n} downloads',
+    miniReleases: '{n} releases',
+    miniEmpty: 'No repository at rank #{rank}',
     errorTitle: 'Unable to load release stats',
     missingUser: 'Missing required "user" query parameter.',
     notFoundUser: 'GitHub user "{user}" was not found.',
@@ -51,12 +59,19 @@ const I18N = {
     titleUser: 'Релизы • {name}',
     totalDownloads: 'Всего скачиваний',
     totalReleases: 'Всего релизов',
-    reposWithReleases: 'Репо с релизами',
+    reposWord: 'репо',
     topRepo: 'Топ репозиторий',
     latestRelease: 'Последний релиз',
     mostPopular: 'Популярный релиз',
     ringTopRepo: 'Топ-репо',
     ringLatestShare: 'Доля нового',
+    miniLatest: 'ПОСЛЕДНИЙ РЕЛИЗ',
+    miniPopular: 'ПОПУЛЯРНЫЙ РЕЛИЗ',
+    miniTopRank: 'ТОП #{rank} РЕПО',
+    miniRepo: 'РЕПОЗИТОРИЙ',
+    miniDownloads: '{n} скач.',
+    miniReleases: '{n} рел.',
+    miniEmpty: 'Нет репозитория на позиции #{rank}',
     errorTitle: 'Не удалось загрузить статистику',
     missingUser: 'Не указан обязательный параметр "user".',
     notFoundUser: 'Пользователь GitHub "{user}" не найден.',
@@ -216,7 +231,7 @@ function computeStats(entries) {
   let latestTimestamp = -1;
   let topRelease = null;
   let topDownloads = -1;
-  const repoTotals = new Map();
+  const repoMap = new Map();
 
   for (const entry of entries) {
     const repoName = entry.repo;
@@ -229,9 +244,24 @@ function computeStats(entries) {
     }
 
     totalDownloads += relDownloads;
-    repoTotals.set(repoName, (repoTotals.get(repoName) || 0) + relDownloads);
+
+    const existing = repoMap.get(repoName) || {
+      name: repoName,
+      downloads: 0,
+      releasesCount: 0,
+      latestTag: rel.tag_name || rel.name || '—',
+      latestTs: -1
+    };
+    existing.downloads += relDownloads;
+    existing.releasesCount += 1;
 
     const ts = Date.parse(rel.published_at || rel.created_at || '') || 0;
+    if (ts > existing.latestTs) {
+      existing.latestTs = ts;
+      existing.latestTag = rel.tag_name || rel.name || '—';
+    }
+    repoMap.set(repoName, existing);
+
     if (ts > latestTimestamp || latestRelease === null) {
       latestTimestamp = ts;
       latestRelease = {
@@ -251,14 +281,14 @@ function computeStats(entries) {
     }
   }
 
-  let topRepo = { name: '—', downloads: 0 };
-  for (const [name, downloads] of repoTotals.entries()) {
-    if (downloads > topRepo.downloads || topRepo.name === '—') {
-      topRepo = { name, downloads };
-    }
-  }
+  const rankedRepos = Array.from(repoMap.values()).sort((a, b) => {
+    if (b.downloads !== a.downloads) return b.downloads - a.downloads;
+    return b.latestTs - a.latestTs;
+  });
 
+  const topRepo = rankedRepos[0] || { name: '—', downloads: 0, releasesCount: 0 };
   const totalReleases = entries.length;
+
   const latestPct = totalDownloads > 0 && latestRelease
     ? Math.min(100, Math.max(0, Math.round((latestRelease.downloads / totalDownloads) * 100)))
     : 0;
@@ -269,7 +299,8 @@ function computeStats(entries) {
   return {
     totalDownloads,
     totalReleases,
-    reposCount: repoTotals.size,
+    reposCount: repoMap.size,
+    rankedRepos,
     topRepo,
     topRepoPct,
     latestRelease: latestRelease || { repo: '—', tag: '—', downloads: 0 },
@@ -283,8 +314,138 @@ const ICONS = {
   tag: 'M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z',
   repo: 'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z',
   clock: 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z',
-  star: 'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z'
+  star: 'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z',
+  arrowUpRight: 'M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'
 };
+
+function resolvePick({ user, repo, pick, stats, labels }) {
+  const safeUser = encodeURIComponent(user);
+
+  if (repo) {
+    return {
+      kicker: labels.miniRepo,
+      icon: ICONS.repo,
+      repoName: repo,
+      rightTop: labels.miniDownloads.replace('{n}', formatCompact(stats.totalDownloads)),
+      rightBottom: labels.miniReleases.replace('{n}', String(stats.totalReleases)),
+      url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(repo)}/releases`,
+      empty: false
+    };
+  }
+
+  if (pick === 'latest') {
+    if (stats.totalReleases === 0) {
+      return {
+        kicker: labels.miniLatest,
+        icon: ICONS.clock,
+        repoName: '—',
+        rightTop: '0',
+        rightBottom: '—',
+        url: `${WEB_BASE}/${safeUser}?tab=repositories`,
+        empty: true
+      };
+    }
+    const r = stats.latestRelease;
+    return {
+      kicker: labels.miniLatest,
+      icon: ICONS.clock,
+      repoName: r.repo,
+      rightTop: `${truncate(r.tag, 10)}`,
+      rightBottom: labels.miniDownloads.replace('{n}', formatCompact(r.downloads)),
+      url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
+      empty: false
+    };
+  }
+
+  if (pick === 'popular') {
+    if (stats.totalReleases === 0) {
+      return {
+        kicker: labels.miniPopular,
+        icon: ICONS.star,
+        repoName: '—',
+        rightTop: '0',
+        rightBottom: '—',
+        url: `${WEB_BASE}/${safeUser}?tab=repositories`,
+        empty: true
+      };
+    }
+    const r = stats.topRelease;
+    return {
+      kicker: labels.miniPopular,
+      icon: ICONS.star,
+      repoName: r.repo,
+      rightTop: `${truncate(r.tag, 10)}`,
+      rightBottom: labels.miniDownloads.replace('{n}', formatCompact(r.downloads)),
+      url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
+      empty: false
+    };
+  }
+
+  const rankMatch = /^top(\d+)$/.exec(pick || 'top1');
+  const rank = rankMatch ? Math.max(1, parseInt(rankMatch[1], 10)) : 1;
+  const item = stats.rankedRepos[rank - 1];
+
+  if (!item) {
+    return {
+      kicker: labels.miniTopRank.replace('{rank}', String(rank)),
+      icon: ICONS.repo,
+      repoName: labels.miniEmpty.replace('{rank}', String(rank)),
+      rightTop: '—',
+      rightBottom: '—',
+      url: `${WEB_BASE}/${safeUser}?tab=repositories`,
+      empty: true
+    };
+  }
+
+  return {
+    kicker: labels.miniTopRank.replace('{rank}', String(rank)),
+    icon: ICONS.repo,
+    repoName: item.name,
+    rightTop: labels.miniDownloads.replace('{n}', formatCompact(item.downloads)),
+    rightBottom: labels.miniReleases.replace('{n}', String(item.releasesCount)),
+    url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(item.name)}/releases`,
+    empty: false
+  };
+}
+
+function renderMiniCardSvg({ data, theme }) {
+  const titleColor = data.empty ? theme.muted : theme.title;
+
+  return `<svg width="315" height="59" viewBox="0 0 315 59" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
+  <style>
+    .mini-kicker {
+      font: 700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      letter-spacing: 0.04em;
+      fill: ${theme.muted};
+    }
+    .mini-title {
+      font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${titleColor};
+    }
+    .mini-stat {
+      font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.textStrong};
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-sub {
+      font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.muted};
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+  <rect x="0.5" y="0.5" width="314" height="58" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
+  <svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
+    <path d="${data.icon}" />
+  </svg>
+  <text x="34" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
+  <text x="16" y="44" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
+  <text x="279" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
+  <text x="279" y="43" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
+  <svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
+    <path d="${ICONS.arrowUpRight}" />
+  </svg>
+</svg>`;
+}
 
 function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
   const radius = 36;
@@ -327,7 +488,7 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
 
     rows = [
       { y: 65, label: labels.totalDownloads, value: formatCompact(stats.totalDownloads), icon: ICONS.download },
-      { y: 91, label: labels.totalReleases, value: `${stats.totalReleases} (${stats.reposCount} ${labels.reposWithReleases === 'Репо с релизами' ? 'репо' : 'repos'})`, icon: ICONS.tag },
+      { y: 91, label: labels.totalReleases, value: `${stats.totalReleases} (${stats.reposCount} ${labels.reposWord})`, icon: ICONS.tag },
       { y: 117, label: labels.topRepo, value: topRepoVal, icon: ICONS.repo },
       { y: 143, label: labels.latestRelease, value: latestVal, icon: ICONS.clock },
       { y: 169, label: labels.mostPopular, value: topVal, icon: ICONS.star }
@@ -450,6 +611,9 @@ module.exports = async function handler(req, res) {
   const query = req.query || {};
   const user = String(query.user || '').trim();
   const repo = String(query.repo || '').trim();
+  const view = String(query.view || 'card').toLowerCase() === 'mini' ? 'mini' : 'card';
+  const pick = String(query.pick || 'top1').toLowerCase();
+  const isRedirect = query.go === '1' || query.go === 'true';
   const themeKey = String(query.theme || 'dark').toLowerCase() === 'light' ? 'light' : 'dark';
   const langKey = String(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
 
@@ -457,6 +621,7 @@ module.exports = async function handler(req, res) {
   const labels = I18N[langKey];
 
   if (!user) {
+    if (isRedirect) return res.redirect(302, WEB_BASE);
     return sendError(res, theme, labels, labels.missingUser);
   }
 
@@ -467,6 +632,9 @@ module.exports = async function handler(req, res) {
       : await fetchAllUserReleases(user);
 
     if (result.error) {
+      if (isRedirect) {
+        return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
+      }
       const { status, data } = result.error;
       if (status === 404) {
         const msg = isRepoMode
@@ -487,6 +655,21 @@ module.exports = async function handler(req, res) {
     }
 
     const stats = computeStats(result.releases);
+
+    if (isRedirect) {
+      const picked = resolvePick({ user, repo, pick, stats, labels });
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+      return res.redirect(302, picked.url);
+    }
+
+    if (view === 'mini') {
+      const picked = resolvePick({ user, repo, pick, stats, labels });
+      const svg = renderMiniCardSvg({ data: picked, theme });
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+      return res.status(200).send(svg);
+    }
+
     const title = isRepoMode
       ? labels.titleRepo.replace('{name}', repo)
       : labels.titleUser.replace('{name}', user);
@@ -503,6 +686,9 @@ module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
     return res.status(200).send(svg);
   } catch (err) {
+    if (isRedirect) {
+      return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
+    }
     return sendError(res, theme, labels, err && err.message ? err.message : 'Unexpected server error');
   }
 };
