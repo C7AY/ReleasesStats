@@ -521,7 +521,7 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
 function renderMiniCardSvg({ data, theme }) {
   const titleColor = data.empty ? theme.muted : theme.title;
 
-  return `<svg width="315" height="62" viewBox="0 0 315 62" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
+  return `<svg width="315" height="61" viewBox="0 0 315 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
   <style>
     .mini-kicker {
       font: 700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -543,15 +543,15 @@ function renderMiniCardSvg({ data, theme }) {
       font-variant-numeric: tabular-nums;
     }
   </style>
-  <rect x="0.5" y="0.5" width="314" height="61" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
-  <svg x="16" y="14" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
+  <rect x="0.5" y="0.5" width="314" height="60" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
+  <svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
     <path d="${data.icon}" />
   </svg>
-  <text x="34" y="24" class="mini-kicker">${escapeXml(data.kicker)}</text>
-  <text x="16" y="46" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
-  <text x="279" y="24" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
-  <text x="279" y="45" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
-  <svg x="288" y="14" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
+  <text x="34" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
+  <text x="16" y="45" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
+  <text x="279" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
+  <text x="279" y="44" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
+  <svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
     <path d="${ICONS.arrowUpRight}" />
   </svg>
 </svg>`;
@@ -560,7 +560,7 @@ function renderMiniCardSvg({ data, theme }) {
 function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
   const radius = 36;
   const cx = 424;
-  const cy = 86;
+  const cy = 87;
   const circumference = 2 * Math.PI * radius;
 
   const ringPct = isRepoMode ? stats.latestPct : stats.topRepoPct;
@@ -616,7 +616,7 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
     </g>`)
     .join('');
 
-  return `<svg width="495" height="195" viewBox="0 0 495 195" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+  return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
   <style>
     .title {
       font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -657,7 +657,7 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
       .ring-arc { animation: none; }
     }
   </style>
-  <rect x="0.5" y="0.5" width="494" height="194" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
+  <rect x="0.5" y="0.5" width="494" height="195" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
   <text x="24" y="34" class="title">${escapeXml(truncate(title, 36))}</text>
   ${rowsMarkup}
   <g>
@@ -674,8 +674,8 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
       class="ring-arc"
     />
     <text x="${cx}" y="${cy + 6}" text-anchor="middle" class="ring-pct">${ringPct}%</text>
-    <text x="${cx}" y="148" text-anchor="middle" class="ring-caption">${escapeXml(ringCaptionLine1)}</text>
-    <text x="${cx}" y="164" text-anchor="middle" class="ring-sub">${escapeXml(ringCaptionLine2)}</text>
+    <text x="${cx}" y="149" text-anchor="middle" class="ring-caption">${escapeXml(ringCaptionLine1)}</text>
+    <text x="${cx}" y="165" text-anchor="middle" class="ring-sub">${escapeXml(ringCaptionLine2)}</text>
   </g>
 </svg>`;
 }
