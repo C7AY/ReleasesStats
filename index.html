@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GitHub Releases Dashboard</title>
-<meta name="description" content="Веб-дашборд статистики скачиваний релизов с GitHub без зависимостей.">
+<meta name="description" content="Веб-дашборд статистики скачиваний релизов с GitHub и конструктор SVG-карточек без зависимостей.">
 <meta property="og:title" content="GitHub Releases Dashboard">
-<meta property="og:description" content="Веб-дашборд статистики скачиваний релизов с GitHub без зависимостей.">
+<meta property="og:description" content="Веб-дашборд статистики скачиваний релизов с GitHub и конструктор SVG-карточек без зависимостей.">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -45,12 +45,13 @@
     --text-default: #c9d1d9;
     --text-muted: #8b949e;
     --accent-link: #58a6ff;
-    --accent-active-bg: rgba(56, 139, 253, 0.08);
+    --accent-active-bg: rgba(56, 139, 253, 0.1);
     --btn-primary-bg: #238636;
     --btn-primary-hover: #2ea043;
     --btn-primary-border: rgba(240, 246, 252, 0.1);
     --btn-primary-text: #ffffff;
     --danger-fg: #f85149;
+    --success-fg: #3fb950;
     --focus-ring: rgba(88, 166, 255, 0.35);
     --shadow-card: 0 1px 0 rgba(1, 4, 9, 0.4);
   }
@@ -71,12 +72,13 @@
     --text-default: #1f2328;
     --text-muted: #656d76;
     --accent-link: #0969da;
-    --accent-active-bg: rgba(9, 105, 218, 0.06);
+    --accent-active-bg: rgba(9, 105, 218, 0.08);
     --btn-primary-bg: #1f883d;
     --btn-primary-hover: #1a7f37;
     --btn-primary-border: rgba(31, 35, 40, 0.15);
     --btn-primary-text: #ffffff;
     --danger-fg: #cf222e;
+    --success-fg: #1a7f37;
     --focus-ring: rgba(9, 105, 218, 0.3);
     --shadow-card: 0 1px 0 rgba(31, 35, 40, 0.04);
   }
@@ -97,15 +99,20 @@
   }
 
   .container {
-    max-width: 1120px;
+    max-width: 1200px;
     margin: 0 auto;
+  }
+
+  .hidden {
+    display: none !important;
   }
 
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 12px 16px;
     margin-bottom: 24px;
     padding-bottom: 18px;
     border-bottom: 1px solid var(--border-muted);
@@ -137,6 +144,7 @@
   .toolbar-controls {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     flex-shrink: 0;
   }
@@ -168,11 +176,21 @@
     color: var(--text-primary);
   }
 
+  .btn-control.active {
+    border-color: var(--accent-link);
+    background-color: var(--accent-active-bg);
+    color: var(--accent-link);
+    font-weight: 600;
+  }
+
   .btn-control:focus-visible,
   .btn-primary:focus-visible,
   .btn-link:focus-visible,
   .card:focus-visible,
-  td.tag-cell a:focus-visible {
+  td.tag-cell a:focus-visible,
+  .seg-btn:focus-visible,
+  .mini-icon-btn:focus-visible,
+  .preset-chip:focus-visible {
     outline: 2px solid var(--accent-link);
     outline-offset: 2px;
   }
@@ -183,26 +201,36 @@
     margin-bottom: 24px;
   }
 
-  input[type="text"] {
-    flex: 1;
-    min-width: 0;
-    height: 42px;
-    padding: 10px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--border-default);
-    background-color: var(--bg-surface);
-    color: var(--text-primary);
+  input[type="text"],
+  input[type="url"],
+  select,
+  textarea {
     font-family: inherit;
-    font-size: 15px;
+    color: var(--text-primary);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   }
 
-  input[type="text"]::placeholder {
+  .search-box input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+
+  input[type="text"]::placeholder,
+  input[type="url"]::placeholder {
     color: var(--text-muted);
   }
 
-  input[type="text"]:focus {
+  input[type="text"]:focus,
+  input[type="url"]:focus,
+  select:focus,
+  textarea:focus {
     border-color: var(--accent-link);
     box-shadow: 0 0 0 3px var(--focus-ring);
     background-color: var(--bg-canvas);
@@ -221,6 +249,10 @@
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     transition: background-color 0.15s ease;
   }
 
@@ -231,6 +263,12 @@
   .btn-primary:disabled {
     opacity: 0.65;
     cursor: not-allowed;
+  }
+
+  .btn-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
   }
 
   .grid {
@@ -478,6 +516,543 @@
     font-weight: 600;
   }
 
+  /* ================= CARD BUILDER STYLES ================= */
+
+  .builder-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .builder-title-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .builder-title-wrap h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .builder-note-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+
+  .builder-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .builder-layout {
+    display: grid;
+    grid-template-columns: minmax(340px, 445px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .builder-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    background-color: var(--bg-table-head);
+    border-bottom: 1px solid var(--border-muted);
+  }
+
+  .panel-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 0.01em;
+  }
+
+  .panel-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .field-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-default);
+  }
+
+  .field-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .text-action-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent-link);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .text-action-btn:hover {
+    text-decoration: underline;
+  }
+
+  .input-sm {
+    width: 100%;
+    height: 34px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  select.input-sm {
+    cursor: pointer;
+  }
+
+  .seg-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    height: 28px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .seg-btn.active {
+    background-color: var(--bg-subtle-hover);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .preset-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-canvas);
+    color: var(--text-default);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .preset-chip:hover {
+    border-color: var(--border-hover);
+    background-color: var(--bg-subtle);
+  }
+
+  .preset-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    flex-shrink: 0;
+  }
+
+  .color-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .color-control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .color-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+    padding: 3px 6px;
+    height: 34px;
+  }
+
+  .color-input-wrap input[type="color"] {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .color-input-wrap input[type="color"]::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .color-input-wrap input[type="color"]::-webkit-color-swatch {
+    border: 1px solid var(--border-default);
+    border-radius: 4px;
+  }
+
+  .color-hex {
+    width: 100%;
+    min-width: 0;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  .color-hex:disabled {
+    opacity: 0.45;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-default);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .check-label input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent-link);
+    cursor: pointer;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .range-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent-link);
+    cursor: pointer;
+  }
+
+  .range-val {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    min-width: 34px;
+    text-align: right;
+  }
+
+  .order-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .order-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+  }
+
+  .order-item.disabled-item {
+    opacity: 0.55;
+  }
+
+  .order-item-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .order-item-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .order-item-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .order-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .mini-icon-btn {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-subtle);
+    color: var(--text-default);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .mini-icon-btn:hover:not(:disabled) {
+    background-color: var(--bg-subtle-hover);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+
+  .mini-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .mini-icon-btn.danger:hover:not(:disabled) {
+    color: var(--danger-fg);
+    border-color: var(--danger-fg);
+  }
+
+  .mini-slot-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: 6px;
+  }
+
+  .mini-slot-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mini-slot-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  details.sub-details {
+    border-top: 1px solid var(--border-muted);
+    padding-top: 10px;
+  }
+
+  details.sub-details summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-link);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  details.sub-details summary::-webkit-details-marker {
+    display: none;
+  }
+
+  details.sub-details[open] summary {
+    margin-bottom: 10px;
+  }
+
+  .builder-output {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .preview-stage {
+    padding: 20px;
+    overflow-x: auto;
+    transition: background-color 0.18s ease;
+  }
+
+  .preview-stage.canvas-dark {
+    background-color: #0d1117;
+  }
+
+  .preview-stage.canvas-light {
+    background-color: #ffffff;
+  }
+
+  .preview-combo {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: min-content;
+  }
+
+  .preview-main-slot {
+    display: block;
+    line-height: 0;
+    flex-shrink: 0;
+  }
+
+  .preview-mini-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    line-height: 0;
+    flex-shrink: 0;
+  }
+
+  .preview-svg-link {
+    display: block;
+    line-height: 0;
+    cursor: pointer;
+  }
+
+  .code-textarea {
+    width: 100%;
+    min-height: 190px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  .copy-feedback {
+    color: var(--success-fg);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .builder-footer-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+
+  @media (max-width: 980px) {
+    .builder-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .builder-output {
+      position: static;
+      order: -1;
+    }
+  }
+
   @media (max-width: 640px) {
     body {
       padding: 20px 16px 40px;
@@ -496,8 +1071,13 @@
       flex-direction: column;
     }
 
-    .btn-primary {
+    .search-box .btn-primary {
       width: 100%;
+    }
+
+    .field-row-2,
+    .color-grid {
+      grid-template-columns: 1fr;
     }
 
     th,
@@ -523,18 +1103,72 @@
       <span class="brand-text" id="brandTitle">GitHub Releases Dashboard</span>
     </h1>
     <div class="toolbar-controls">
+      <button type="button" class="btn-control" id="builderToggle" onclick="toggleBuilderView()"></button>
       <button type="button" class="btn-control" id="langToggle" onclick="toggleLang()"></button>
       <button type="button" class="btn-control" id="themeToggle" onclick="toggleTheme()"></button>
     </div>
   </header>
 
-  <div class="search-box">
-    <input type="text" id="username" autocomplete="off" spellcheck="false" autofocus />
-    <button type="button" class="btn-primary" id="loadBtn" onclick="loadRepos()"></button>
-  </div>
+  <main id="dashboardView">
+    <div class="search-box">
+      <input type="text" id="username" autocomplete="off" spellcheck="false" autofocus />
+      <button type="button" class="btn-primary" id="loadBtn" onclick="loadRepos()"></button>
+    </div>
 
-  <div id="repos" class="grid"></div>
-  <div id="stats"></div>
+    <div id="repos" class="grid"></div>
+    <div id="stats"></div>
+  </main>
+
+  <section id="builderView" class="hidden" aria-label="SVG Card Builder">
+    <div class="builder-header">
+      <div class="builder-title-wrap">
+        <h2 id="builderHeading"></h2>
+        <span class="builder-note-tag" id="builderNoApiBadge"></span>
+      </div>
+      <div class="builder-header-actions">
+        <button type="button" class="btn-control" id="builderResetBtn" onclick="resetBuilder()"></button>
+        <button type="button" class="btn-control" id="builderBackBtn" onclick="setActiveView('dashboard')"></button>
+      </div>
+    </div>
+
+    <div class="builder-layout">
+      <div class="builder-controls" id="builderControlsRoot"></div>
+
+      <div class="builder-output">
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title" id="previewTitle"></h3>
+            <div class="seg-group" id="previewCanvasToggle">
+              <button type="button" class="seg-btn" data-canvas="dark" onclick="setPreviewCanvas('dark')" id="previewDarkBtn"></button>
+              <button type="button" class="seg-btn" data-canvas="light" onclick="setPreviewCanvas('light')" id="previewLightBtn"></button>
+            </div>
+          </div>
+          <div class="preview-stage canvas-dark" id="previewStage"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title" id="codePanelTitle"></h3>
+            <div class="toolbar-controls">
+              <div class="seg-group" id="codeFormatToggle">
+                <button type="button" class="seg-btn" data-fmt="html" onclick="setCodeFormat('html')" id="fmtHtmlBtn">HTML</button>
+                <button type="button" class="seg-btn" data-fmt="markdown" onclick="setCodeFormat('markdown')" id="fmtMdBtn">Markdown</button>
+                <button type="button" class="seg-btn" data-fmt="url" onclick="setCodeFormat('url')" id="fmtUrlBtn">URL</button>
+              </div>
+              <button type="button" class="btn-primary btn-sm" id="copyCodeBtn" onclick="copyGeneratedCode()"></button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <textarea id="generatedCode" class="code-textarea" readonly spellcheck="false"></textarea>
+            <div class="field-label-row">
+              <span class="builder-footer-hint" id="codeFooterHint"></span>
+              <span class="copy-feedback hidden" id="copyFeedback"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -542,11 +1176,117 @@ const API_HOST = 'https://api.github.com';
 const WEB_HOST = 'https://github.com';
 const STORAGE_LANG_KEY = 'gh_releases_lang';
 const STORAGE_THEME_KEY = 'gh_releases_theme';
+const DEFAULT_VERCEL_DOMAIN = 'https://releasesstatsc7ay.vercel.app';
+const DEFAULT_DASHBOARD_BASE = 'https://c7ay.github.io/ReleasesStats/';
+
+const CARD_THEMES = {
+  dark: {
+    bg: '#0d1117',
+    border: '#30363d',
+    title: '#fe428e',
+    text: '#c9d1d9',
+    textStrong: '#f0f6fc',
+    muted: '#8b949e',
+    icon: '#58a6ff',
+    ringTrack: '#21262d',
+    ringProgress: '#fe428e'
+  },
+  light: {
+    bg: '#ffffff',
+    border: '#d0d7de',
+    title: '#0969da',
+    text: '#1f2328',
+    textStrong: '#1f2328',
+    muted: '#656d76',
+    icon: '#0969da',
+    ringTrack: '#eaeef2',
+    ringProgress: '#0969da'
+  },
+  dimmed: {
+    bg: '#22272e',
+    border: '#444c56',
+    title: '#f47067',
+    text: '#adbac7',
+    textStrong: '#cdd9e5',
+    muted: '#768390',
+    icon: '#539bf5',
+    ringTrack: '#2d333b',
+    ringProgress: '#f47067'
+  }
+};
+
+const CARD_COLOR_PRESETS = [
+  { id: 'primer_pink', label: 'Primer Pink', dot: '#fe428e', theme: 'dark', bg: '#0d1117', border: '#30363d', title: '#fe428e', icon: '#58a6ff', text: '#c9d1d9', value: '#f0f6fc', muted: '#8b949e', ring: '#fe428e', ringTrack: '#21262d' },
+  { id: 'primer_blue', label: 'Primer Blue', dot: '#58a6ff', theme: 'dark', bg: '#0d1117', border: '#30363d', title: '#58a6ff', icon: '#58a6ff', text: '#c9d1d9', value: '#f0f6fc', muted: '#8b949e', ring: '#58a6ff', ringTrack: '#21262d' },
+  { id: 'emerald', label: 'Emerald', dot: '#3fb950', theme: 'dark', bg: '#0d1117', border: '#30363d', title: '#3fb950', icon: '#3fb950', text: '#c9d1d9', value: '#f0f6fc', muted: '#8b949e', ring: '#3fb950', ringTrack: '#21262d' },
+  { id: 'radical', label: 'Radical', dot: '#a9fef7', theme: 'dark', bg: '#141321', border: '#2d2b45', title: '#fe428e', icon: '#f8d847', text: '#a9fef7', value: '#ffffff', muted: '#8b8ab8', ring: '#fe428e', ringTrack: '#25233a' },
+  { id: 'tokyonight', label: 'Tokyo Night', dot: '#70a5fd', theme: 'dark', bg: '#1a1b27', border: '#2f334d', title: '#70a5fd', icon: '#bf91f3', text: '#a9b1d6', value: '#c0caf5', muted: '#565f89', ring: '#70a5fd', ringTrack: '#292e42' },
+  { id: 'dracula', label: 'Dracula', dot: '#ff79c6', theme: 'dark', bg: '#282a36', border: '#44475a', title: '#ff79c6', icon: '#8be9fd', text: '#f8f8f2', value: '#ffffff', muted: '#6272a4', ring: '#bd93f9', ringTrack: '#44475a' },
+  { id: 'light_green', label: 'Light Green', dot: '#1a7f37', theme: 'light', bg: '#ffffff', border: '#d0d7de', title: '#1a7f37', icon: '#1a7f37', text: '#1f2328', value: '#1f2328', muted: '#656d76', ring: '#1a7f37', ringTrack: '#eaeef2' },
+  { id: 'light_blue', label: 'Light Blue', dot: '#0969da', theme: 'light', bg: '#ffffff', border: '#d0d7de', title: '#0969da', icon: '#0969da', text: '#1f2328', value: '#1f2328', muted: '#656d76', ring: '#0969da', ringTrack: '#eaeef2' }
+];
+
+const SVG_ICONS = {
+  download: 'M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z',
+  tag: 'M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z',
+  repo: 'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z',
+  clock: 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z',
+  star: 'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z',
+  arrowUpRight: 'M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'
+};
+
+const CARD_I18N = {
+  en: {
+    titleRepo: 'Release Stats • {name}',
+    titleUser: 'Releases • {name}',
+    totalDownloads: 'Total Downloads',
+    totalReleases: 'Total Releases',
+    reposWord: 'repos',
+    topRepo: 'Top Repository',
+    latestRelease: 'Latest Release',
+    mostPopular: 'Most Popular',
+    ringTopRepo: 'Top Repo',
+    ringLatestShare: 'Latest Share',
+    ringPopularShare: 'Popular Share',
+    miniLatest: 'LATEST RELEASE',
+    miniPopular: 'MOST POPULAR',
+    miniTopRank: 'TOP #{rank} REPO',
+    miniRepo: 'REPOSITORY'
+  },
+  ru: {
+    titleRepo: 'Статистика релизов • {name}',
+    titleUser: 'Релизы • {name}',
+    totalDownloads: 'Всего скачиваний',
+    totalReleases: 'Всего релизов',
+    reposWord: 'репо',
+    topRepo: 'Топ репозиторий',
+    latestRelease: 'Последний релиз',
+    mostPopular: 'Популярный релиз',
+    ringTopRepo: 'Топ-репо',
+    ringLatestShare: 'Доля нового',
+    ringPopularShare: 'Топ релиз',
+    miniLatest: 'ПОСЛЕДНИЙ РЕЛИЗ',
+    miniPopular: 'ПОПУЛЯРНЫЙ РЕЛИЗ',
+    miniTopRank: 'ТОП #{rank} РЕПО',
+    miniRepo: 'РЕПОЗИТОРИЙ'
+  }
+};
+
+const Y_LAYOUTS = {
+  0: [],
+  1: [114],
+  2: [92, 134],
+  3: [78, 114, 150],
+  4: [72, 102, 132, 162],
+  5: [65, 91, 117, 143, 169]
+};
 
 const I18N = {
   ru: {
     pageTitle: 'Статистика релизов GitHub',
     brandTitle: 'GitHub Releases Dashboard',
+    builderBtn: 'Конструктор карточек',
+    builderBtnActive: 'К дашборду',
     placeholder: 'Введите никнейм на GitHub (например, c7ay)...',
     loadBtn: 'Загрузить репозитории',
     welcomeHtml: 'Укажите логин пользователя GitHub выше и нажмите <b>Enter</b> или кнопку загрузки, чтобы увидеть его проекты и статистику релизов.',
@@ -575,11 +1315,99 @@ const I18N = {
     themeLightLabel: 'Светлая',
     themeToLightTitle: 'Переключить на светлую тему',
     themeToDarkTitle: 'Переключить на тёмную тему',
-    locale: 'ru-RU'
+    locale: 'ru-RU',
+    // Builder UI
+    builderHeading: 'Конструктор SVG-карточек',
+    builderNoApiBadge: 'Живой прототип · Без запросов к GitHub API',
+    builderReset: 'Сбросить',
+    builderBack: '← К дашборду',
+    previewTitle: 'Предпросмотр прототипа',
+    previewDarkCanvas: 'Фон Dark',
+    previewLightCanvas: 'Фон Light',
+    codePanelTitle: 'Готовый код для README.md',
+    copyCode: 'Копировать',
+    copiedCode: 'Скопировано!',
+    codeFooterDefault: 'Данные загрузятся автоматически через ваш Vercel-домен после вставки в README.md.',
+    codeFooterMdCombo: 'Примечание: в Markdown карточки идут столбиком; для расположения в два столбца используйте вкладку HTML.',
+    secTarget: '1. Профиль, репозиторий и домены',
+    lblUsername: 'GitHub Username',
+    lblMode: 'Режим карточки',
+    modeProfile: 'Профиль (все репо)',
+    modeRepo: 'Один репозиторий',
+    lblRepoName: 'Название репозитория',
+    useSelectedRepo: 'Подставить из дашборда: {repo}',
+    lblCardLang: 'Язык карточки',
+    lblCustomTitle: 'Свой заголовок (необязательно)',
+    phCustomTitle: 'Авто: Releases • {name}',
+    lblVercelDomain: 'Домен Vercel (API)',
+    resetDefault: 'По умолчанию',
+    hintVercelFork: 'Если форкнули проект, укажите свой домен Vercel.',
+    lblDashboardUrl: 'Ссылка при клике на главную карточку',
+    secFields: '2. Поля статистики, порядок и кольцо',
+    lblFieldsOrder: 'Отображаемые строки и их порядок',
+    lblRingMode: 'Кольцевая диаграмма справа',
+    ringAuto: 'Авто (Топ-репо / Новый)',
+    ringTopRepo: 'Доля топ-репозитория',
+    ringLatest: 'Доля последнего релиза',
+    ringPopular: 'Доля популярного релиза',
+    ringNone: 'Скрыть кольцо (широкие строки)',
+    lblShowIcons: 'Иконки строк',
+    lblAnimateRing: 'Анимация кольца',
+    lblNumFormat: 'Формат чисел',
+    numCompact: 'Компактный (12.4k)',
+    numFull: 'Полный (12,480)',
+    profileOnlyNote: 'только профиль',
+    fieldDownloads: 'Всего скачиваний',
+    fieldReleases: 'Всего релизов',
+    fieldTopRepo: 'Топ репозиторий',
+    fieldLatest: 'Последний релиз',
+    fieldPopular: 'Популярный релиз',
+    secAppearance: '3. Тема и цвета главной карточки',
+    lblBaseTheme: 'Базовая тема',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeDimmed: 'Dimmed',
+    lblPresets: 'Быстрые палитры',
+    lblBgColor: 'Фон карточки',
+    lblBorderColor: 'Рамка',
+    lblTransparent: 'Прозрачный',
+    lblHideBorder: 'Без рамки',
+    lblFineColors: 'Тонкая настройка всех цветов',
+    lblTitleColor: 'Заголовок',
+    lblIconColor: 'Иконки',
+    lblTextColor: 'Подписи',
+    lblValueColor: 'Значения',
+    lblMutedColor: 'Вторичный',
+    lblRingColor: 'Дуга кольца',
+    lblRingTrack: 'Трек кольца',
+    lblRadius: 'Скругление углов',
+    secMiniCards: '4. Боковые мини-карточки (справа)',
+    lblEnableMini: 'Добавить кликабельные мини-карточки справа',
+    miniAlignHint: '3 мини-карточки по 61px идеально выравниваются по высоте главной карточки (196px).',
+    btnAddMini: '+ Добавить плашку',
+    miniSlotLabel: 'Плашка #{n}',
+    pickTop1: 'Топ #1 репозиторий',
+    pickTop2: 'Топ #2 репозиторий',
+    pickTop3: 'Топ #3 репозиторий',
+    pickLatest: 'Последний релиз',
+    pickPopular: 'Самый популярный релиз',
+    pickCustomRepo: 'Конкретный репозиторий',
+    phMiniRepo: 'Название репозитория...',
+    phMiniKicker: 'Своя метка (необяз.)',
+    lblMiniStyleMode: 'Стиль мини-карточек',
+    miniSameStyle: 'Как у главной',
+    miniCustomStyle: 'Свой стиль плашек',
+    lblShowArrow: 'Стрелка ↗ на плашках',
+    moveUp: 'Выше',
+    moveDown: 'Ниже',
+    removeSlot: 'Удалить',
+    clickPreviewMsg: 'Клик откроет: '
   },
   en: {
     pageTitle: 'GitHub Releases Dashboard',
     brandTitle: 'GitHub Releases Dashboard',
+    builderBtn: 'Card Builder',
+    builderBtnActive: 'Back to Dashboard',
     placeholder: 'Enter GitHub username (e.g., c7ay)...',
     loadBtn: 'Load Repositories',
     welcomeHtml: 'Enter a GitHub username above and press <b>Enter</b> or click the load button to inspect repositories and release download statistics.',
@@ -608,28 +1436,173 @@ const I18N = {
     themeLightLabel: 'Light',
     themeToLightTitle: 'Switch to light theme',
     themeToDarkTitle: 'Switch to dark theme',
-    locale: 'en-US'
+    locale: 'en-US',
+    // Builder UI
+    builderHeading: 'SVG Card Builder',
+    builderNoApiBadge: 'Live prototype · Zero GitHub API calls',
+    builderReset: 'Reset',
+    builderBack: '← Dashboard',
+    previewTitle: 'Live Prototype Preview',
+    previewDarkCanvas: 'Dark Canvas',
+    previewLightCanvas: 'Light Canvas',
+    codePanelTitle: 'Generated README.md Code',
+    copyCode: 'Copy Code',
+    copiedCode: 'Copied!',
+    codeFooterDefault: 'Real stats are fetched dynamically via your Vercel endpoint once embedded in README.md.',
+    codeFooterMdCombo: 'Note: Markdown stacks cards vertically; switch to HTML for side-by-side aligned cards.',
+    secTarget: '1. Target & Domains',
+    lblUsername: 'GitHub Username',
+    lblMode: 'Card Mode',
+    modeProfile: 'Profile (All Repos)',
+    modeRepo: 'Single Repository',
+    lblRepoName: 'Repository Name',
+    useSelectedRepo: 'Use selected: {repo}',
+    lblCardLang: 'Card Language',
+    lblCustomTitle: 'Custom Title (optional)',
+    phCustomTitle: 'Auto: Releases • {name}',
+    lblVercelDomain: 'Vercel Domain (API)',
+    resetDefault: 'Default',
+    hintVercelFork: 'Forked the project? Paste your own Vercel deployment URL here.',
+    lblDashboardUrl: 'Main Card Click Link',
+    secFields: '2. Stat Fields, Order & Ring',
+    lblFieldsOrder: 'Visible Rows & Order',
+    lblRingMode: 'Right Donut Ring',
+    ringAuto: 'Auto (Top Repo / Latest)',
+    ringTopRepo: 'Top Repository Share',
+    ringLatest: 'Latest Release Share',
+    ringPopular: 'Most Popular Share',
+    ringNone: 'Hide Ring (Wide Rows)',
+    lblShowIcons: 'Row icons',
+    lblAnimateRing: 'Animate ring',
+    lblNumFormat: 'Number format',
+    numCompact: 'Compact (12.4k)',
+    numFull: 'Full (12,480)',
+    profileOnlyNote: 'profile only',
+    fieldDownloads: 'Total Downloads',
+    fieldReleases: 'Total Releases',
+    fieldTopRepo: 'Top Repository',
+    fieldLatest: 'Latest Release',
+    fieldPopular: 'Most Popular',
+    secAppearance: '3. Main Card Theme & Colors',
+    lblBaseTheme: 'Base Theme',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeDimmed: 'Dimmed',
+    lblPresets: 'Quick Palettes',
+    lblBgColor: 'Background',
+    lblBorderColor: 'Border',
+    lblTransparent: 'Transparent',
+    lblHideBorder: 'Hide border',
+    lblFineColors: 'Fine-tune all colors',
+    lblTitleColor: 'Title',
+    lblIconColor: 'Icons',
+    lblTextColor: 'Labels',
+    lblValueColor: 'Values',
+    lblMutedColor: 'Muted',
+    lblRingColor: 'Ring Arc',
+    lblRingTrack: 'Ring Track',
+    lblRadius: 'Corner Radius',
+    secMiniCards: '4. Side Mini-Cards (Right Column)',
+    lblEnableMini: 'Include clickable mini-cards on the right',
+    miniAlignHint: '3 mini-cards (61px each) align flush with the 196px main card height.',
+    btnAddMini: '+ Add Slot',
+    miniSlotLabel: 'Slot #{n}',
+    pickTop1: 'Top #1 Repo',
+    pickTop2: 'Top #2 Repo',
+    pickTop3: 'Top #3 Repo',
+    pickLatest: 'Latest Release',
+    pickPopular: 'Most Popular Release',
+    pickCustomRepo: 'Specific Repository',
+    phMiniRepo: 'Repository name...',
+    phMiniKicker: 'Custom badge (optional)',
+    lblMiniStyleMode: 'Mini-Cards Style',
+    miniSameStyle: 'Match Main Card',
+    miniCustomStyle: 'Custom Mini-Card Style',
+    lblShowArrow: 'External arrow ↗',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    removeSlot: 'Remove',
+    clickPreviewMsg: 'Link target: '
   }
 };
 
 const ICON_GLOBE = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.352.552.715 1.192 1.437 2.874 1.581 4.948Z"></path></svg>';
 const ICON_SUN = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm4.596-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"></path></svg>';
 const ICON_MOON = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path></svg>';
+const ICON_SLIDERS = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 4.75A.75.75 0 0 1 .75 4h2.5a.75.75 0 0 1 0 1.5H.75A.75.75 0 0 1 0 4.75ZM0 11.25a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75ZM6.25 4a.75.75 0 0 0 0 1.5h9a.75.75 0 0 0 0-1.5h-9ZM9.75 10.5a.75.75 0 0 0 0 1.5h5.5a.75.75 0 0 0 0-1.5h-5.5ZM4.5 6.5a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5ZM8 13a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Z"></path></svg>';
 
+function createDefaultColorSet(themeKey) {
+  const base = CARD_THEMES[themeKey] || CARD_THEMES.dark;
+  return {
+    theme: themeKey,
+    bg: base.bg,
+    transparentBg: false,
+    border: base.border,
+    hideBorder: false,
+    title: base.title,
+    icon: base.icon,
+    text: base.text,
+    textStrong: base.textStrong,
+    muted: base.muted,
+    ringProgress: base.ringProgress,
+    ringTrack: base.ringTrack,
+    radius: 8
+  };
+}
+
+function createInitialBuilderState(initialLang) {
+  return {
+    user: 'c7ay',
+    mode: 'profile', // 'profile' | 'repo'
+    repo: 'KeyBoopWin',
+    lang: initialLang === 'ru' ? 'ru' : 'en',
+    customTitle: '',
+    vercelDomain: DEFAULT_VERCEL_DOMAIN,
+    dashboardUrl: DEFAULT_DASHBOARD_BASE,
+    fields: [
+      { key: 'downloads', enabled: true },
+      { key: 'releases', enabled: true },
+      { key: 'top_repo', enabled: true },
+      { key: 'latest', enabled: true },
+      { key: 'popular', enabled: true }
+    ],
+    ringMode: 'auto', // 'auto' | 'top_repo' | 'latest' | 'popular' | 'none'
+    showIcons: true,
+    animate: true,
+    numFormat: 'compact', // 'compact' | 'full'
+    mainStyle: createDefaultColorSet('dark'),
+    showMiniCards: true,
+    miniStyleMode: 'inherit', // 'inherit' | 'custom'
+    miniStyle: createDefaultColorSet('dark'),
+    showMiniArrow: true,
+    miniSlots: [
+      { pick: 'top1', repo: '', kicker: '' },
+      { pick: 'latest', repo: '', kicker: '' },
+      { pick: 'top2', repo: '', kicker: '' }
+    ],
+    previewCanvas: 'dark',
+    codeFormat: 'html' // 'html' | 'markdown' | 'url'
+  };
+}
+
+const initialLang = detectInitialLang();
 const appState = {
-  lang: detectInitialLang(),
+  activeView: 'dashboard', // 'dashboard' | 'builder'
+  lang: initialLang,
   theme: detectInitialTheme(),
   currentUser: '',
-  reposStatus: 'idle', // 'idle' | 'loading' | 'loaded' | 'empty' | 'error'
+  reposStatus: 'idle',
   repos: [],
   reposError: null,
   selectedRepo: '',
-  releasesStatus: 'idle', // 'idle' | 'loading' | 'loaded' | 'empty' | 'error'
+  releasesStatus: 'idle',
   releases: [],
   releasesError: null,
   reposRequestId: 0,
   releasesRequestId: 0
 };
+
+let builderState = createInitialBuilderState(initialLang);
 
 function detectInitialLang() {
   try {
@@ -662,6 +1635,10 @@ function escapeHtml(value) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function escapeXml(value) {
+  return escapeHtml(value);
 }
 
 function formatNumber(num) {
@@ -697,6 +1674,23 @@ function toggleLang() {
   renderAll();
 }
 
+function setActiveView(view) {
+  appState.activeView = view === 'builder' ? 'builder' : 'dashboard';
+  if (appState.activeView === 'builder') {
+    if (appState.currentUser && (!builderState.user || builderState.user === 'c7ay')) {
+      builderState.user = appState.currentUser;
+    }
+    if (appState.selectedRepo && builderState.mode === 'repo') {
+      builderState.repo = appState.selectedRepo;
+    }
+  }
+  renderAll();
+}
+
+function toggleBuilderView() {
+  setActiveView(appState.activeView === 'builder' ? 'dashboard' : 'builder');
+}
+
 function renderControls() {
   document.title = t('pageTitle');
   document.getElementById('brandTitle').textContent = t('brandTitle');
@@ -706,6 +1700,11 @@ function renderControls() {
 
   const loadBtn = document.getElementById('loadBtn');
   loadBtn.textContent = t('loadBtn');
+
+  const builderBtn = document.getElementById('builderToggle');
+  const isBuilder = appState.activeView === 'builder';
+  builderBtn.classList.toggle('active', isBuilder);
+  builderBtn.innerHTML = `${ICON_SLIDERS}<span>${isBuilder ? t('builderBtnActive') : t('builderBtn')}</span>`;
 
   const langBtn = document.getElementById('langToggle');
   langBtn.innerHTML = `${ICON_GLOBE}<span>${t('langSwitchLabel')}</span>`;
@@ -884,11 +1883,1040 @@ function renderStats() {
     </div>`;
 }
 
+/* ================= CARD BUILDER LOGIC (ZERO API CALLS) ================= */
+
+function normalizeHex6(val) {
+  const s = String(val || '').trim().toLowerCase();
+  const hex = s.startsWith('#') ? s.slice(1) : s;
+  if (/^[0-9a-f]{6}$/i.test(hex)) return `#${hex}`;
+  if (/^[0-9a-f]{3}$/i.test(hex)) {
+    return `#${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+  }
+  return null;
+}
+
+function stripHash(hex) {
+  return String(hex || '').replace(/^#/, '').toLowerCase();
+}
+
+function sanitizeBaseUrl(url, fallback) {
+  const raw = String(url || '').trim();
+  if (!raw) return fallback;
+  return raw.replace(/\/+$/, '');
+}
+
+function buildMainDashboardLink() {
+  const user = (builderState.user || 'username').trim();
+  const base = String(builderState.dashboardUrl || DEFAULT_DASHBOARD_BASE).trim() || DEFAULT_DASHBOARD_BASE;
+  if (base.includes('{user}')) {
+    return base.replace(/\{user\}/g, encodeURIComponent(user));
+  }
+  if (base.includes('user=')) {
+    return base;
+  }
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}user=${encodeURIComponent(user)}`;
+}
+
+function truncateText(text, maxLen) {
+  const str = String(text == null ? '' : text);
+  if (str.length <= maxLen) return str;
+  return str.slice(0, Math.max(1, maxLen - 1)) + '…';
+}
+
+function formatCompactNum(num) {
+  const n = Number(num || 0);
+  if (n >= 1000000) {
+    const val = Math.floor((n / 1000000) * 10) / 10;
+    return String(val).replace(/\.0$/, '') + 'M';
+  }
+  if (n >= 1000) {
+    const val = Math.floor((n / 1000) * 10) / 10;
+    return String(val).replace(/\.0$/, '') + 'k';
+  }
+  return String(n);
+}
+
+function formatProtoNum(num) {
+  const n = Number(num || 0);
+  if (builderState.numFormat === 'full') {
+    return n.toLocaleString(builderState.lang === 'ru' ? 'ru-RU' : 'en-US');
+  }
+  return formatCompactNum(n);
+}
+
+function pluralRu(n, one, few, many) {
+  const abs = Math.abs(Math.trunc(Number(n) || 0)) % 100;
+  const mod10 = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (mod10 > 1 && mod10 < 5) return few;
+  if (mod10 === 1) return one;
+  return many;
+}
+
+function formatProtoDownloads(count) {
+  const formatted = formatProtoNum(count);
+  if (builderState.lang === 'ru') return `${formatted} скач.`;
+  return Number(count) === 1 ? '1 download' : `${formatted} downloads`;
+}
+
+function formatProtoReleases(count) {
+  const n = Number(count || 0);
+  if (builderState.lang === 'ru') return `${n} ${pluralRu(n, 'релиз', 'релиза', 'релизов')}`;
+  return n === 1 ? '1 release' : `${n} releases`;
+}
+
+function formatProtoRepoCount(repoName, count, maxLen) {
+  const suffix = ` (${formatProtoNum(count)})`;
+  const budget = Math.max(4, maxLen - suffix.length);
+  return `${truncateText(repoName, budget)}${suffix}`;
+}
+
+function formatProtoRepoTagCount(repoName, tag, count, maxLen) {
+  const suffix = ` (${formatProtoNum(count)})`;
+  const sep = ' / ';
+  const budget = maxLen - suffix.length - sep.length;
+  let r = String(repoName || '');
+  let tagStr = String(tag || '');
+  if (r.length + tagStr.length > budget) {
+    const minTag = Math.min(tagStr.length, 6);
+    const maxRepo = Math.max(4, Math.min(r.length, budget - minTag));
+    const maxTag = Math.max(3, budget - maxRepo);
+    r = truncateText(r, maxRepo);
+    tagStr = truncateText(tagStr, maxTag);
+  }
+  return `${r}${sep}${tagStr}${suffix}`;
+}
+
+function getDemoStats() {
+  const isRepoMode = builderState.mode === 'repo';
+  const activeRepo = (builderState.repo || 'KeyBoopWin').trim() || 'KeyBoopWin';
+  if (isRepoMode) {
+    return {
+      totalDownloads: 1842,
+      totalReleases: 12,
+      reposCount: 1,
+      rankedRepos: [{ name: activeRepo, downloads: 1842, releasesCount: 12 }],
+      topRepo: { name: activeRepo, downloads: 1842, releasesCount: 12 },
+      topRepoPct: 100,
+      latestRelease: { repo: activeRepo, tag: 'v2.4.0', downloads: 589 },
+      topRelease: { repo: activeRepo, tag: 'v2.1.0', downloads: 740 },
+      latestPct: 32,
+      popularPct: 40
+    };
+  }
+  return {
+    totalDownloads: 12480,
+    totalReleases: 24,
+    reposCount: 10,
+    rankedRepos: [
+      { name: 'KeyBoopWin', downloads: 6740, releasesCount: 7 },
+      { name: 'TB64', downloads: 3210, releasesCount: 4 },
+      { name: 'Muzeon', downloads: 1490, releasesCount: 5 }
+    ],
+    topRepo: { name: 'KeyBoopWin', downloads: 6740, releasesCount: 7 },
+    topRepoPct: 54,
+    latestRelease: { repo: 'Muzeon', tag: 'v1.2', downloads: 420 },
+    topRelease: { repo: 'KeyBoopWin', tag: '1.0.7', downloads: 3890 },
+    latestPct: 3,
+    popularPct: 31
+  };
+}
+
+function resolveStyleColors(styleObj) {
+  return {
+    bg: styleObj.transparentBg ? 'none' : styleObj.bg,
+    border: styleObj.hideBorder ? 'none' : styleObj.border,
+    title: styleObj.title,
+    icon: styleObj.icon,
+    text: styleObj.text,
+    textStrong: styleObj.textStrong,
+    muted: styleObj.muted,
+    ringProgress: styleObj.ringProgress,
+    ringTrack: styleObj.ringTrack,
+    radius: Number(styleObj.radius) || 0
+  };
+}
+
+function renderPrototypeMainSvg() {
+  const labels = CARD_I18N[builderState.lang] || CARD_I18N.en;
+  const isRepoMode = builderState.mode === 'repo';
+  const user = (builderState.user || 'c7ay').trim() || 'c7ay';
+  const repo = (builderState.repo || 'KeyBoopWin').trim() || 'KeyBoopWin';
+  const stats = getDemoStats();
+  const theme = resolveStyleColors(builderState.mainStyle);
+
+  const defaultTitle = isRepoMode
+    ? labels.titleRepo.replace('{name}', repo)
+    : labels.titleUser.replace('{name}', user);
+  const title = (builderState.customTitle || '').trim() || defaultTitle;
+
+  let ringMode = builderState.ringMode;
+  const showRing = ringMode !== 'none';
+  if (ringMode === 'auto') {
+    ringMode = isRepoMode ? 'latest' : 'top_repo';
+  }
+  if (isRepoMode && ringMode === 'top_repo') {
+    ringMode = 'latest';
+  }
+
+  let ringPct = stats.topRepoPct;
+  let ringCap1 = labels.ringTopRepo;
+  let ringCap2 = truncateText(stats.topRepo.name, 14);
+  if (ringMode === 'latest') {
+    ringPct = stats.latestPct;
+    ringCap1 = labels.ringLatestShare;
+    ringCap2 = isRepoMode ? truncateText(stats.latestRelease.tag, 14) : truncateText(`${stats.latestRelease.repo} · ${stats.latestRelease.tag}`, 16);
+  } else if (ringMode === 'popular') {
+    ringPct = stats.popularPct;
+    ringCap1 = labels.ringPopularShare;
+    ringCap2 = isRepoMode ? truncateText(stats.topRelease.tag, 14) : truncateText(`${stats.topRelease.repo} · ${stats.topRelease.tag}`, 16);
+  }
+
+  const valueX = showRing ? 332 : 447;
+  const labelX = builderState.showIcons ? 23 : 0;
+  const maxRepoLen = showRing ? 24 : 38;
+  const maxRepoTagLen = showRing ? 25 : 40;
+  const maxTagLen = showRing ? 14 : 26;
+
+  const fieldMap = {
+    downloads: {
+      label: labels.totalDownloads,
+      value: formatProtoNum(stats.totalDownloads),
+      icon: SVG_ICONS.download
+    },
+    releases: {
+      label: labels.totalReleases,
+      value: isRepoMode
+        ? formatProtoNum(stats.totalReleases)
+        : `${formatProtoNum(stats.totalReleases)} (${stats.reposCount} ${labels.reposWord})`,
+      icon: SVG_ICONS.tag
+    },
+    top_repo: {
+      label: labels.topRepo,
+      value: formatProtoRepoCount(stats.topRepo.name, stats.topRepo.downloads, maxRepoLen),
+      icon: SVG_ICONS.repo
+    },
+    latest: {
+      label: labels.latestRelease,
+      value: isRepoMode
+        ? `${truncateText(stats.latestRelease.tag, maxTagLen)} (${formatProtoNum(stats.latestRelease.downloads)})`
+        : formatProtoRepoTagCount(stats.latestRelease.repo, stats.latestRelease.tag, stats.latestRelease.downloads, maxRepoTagLen),
+      icon: SVG_ICONS.clock
+    },
+    popular: {
+      label: labels.mostPopular,
+      value: isRepoMode
+        ? `${truncateText(stats.topRelease.tag, maxTagLen)} (${formatProtoNum(stats.topRelease.downloads)})`
+        : formatProtoRepoTagCount(stats.topRelease.repo, stats.topRelease.tag, stats.topRelease.downloads, maxRepoTagLen),
+      icon: SVG_ICONS.star
+    }
+  };
+
+  const activeFields = builderState.fields
+    .filter(f => f.enabled && (!isRepoMode || f.key !== 'top_repo'))
+    .slice(0, 5);
+
+  const yPositions = Y_LAYOUTS[activeFields.length] || Y_LAYOUTS[5];
+  const rowsMarkup = activeFields.map((f, idx) => {
+    const def = fieldMap[f.key];
+    const y = yPositions[idx];
+    return `
+      <g transform="translate(24, ${y})">
+        ${builderState.showIcons ? `<svg x="0" y="-12" width="15" height="15" viewBox="0 0 16 16" fill="${theme.icon}"><path d="${def.icon}" /></svg>` : ''}
+        <text x="${labelX}" y="0" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="${theme.text}">${escapeXml(def.label)}:</text>
+        <text x="${valueX}" y="0" text-anchor="end" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="700" fill="${theme.textStrong}">${escapeXml(def.value)}</text>
+      </g>`;
+  }).join('');
+
+  const r = 36;
+  const cx = 424;
+  const cy = 87;
+  const circ = 2 * Math.PI * r;
+  const dashOffset = circ * (1 - ringPct / 100);
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+
+  const ringMarkup = showRing ? `
+    <g>
+      <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${theme.ringTrack}" stroke-width="6.5" fill="none" />
+      <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${theme.ringProgress}" stroke-width="6.5" stroke-linecap="round" fill="none"
+        transform="rotate(-90 ${cx} ${cy})" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}" />
+      <text x="${cx}" y="${cy + 6}" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="17" font-weight="700" fill="${theme.textStrong}">${ringPct}%</text>
+      <text x="${cx}" y="149" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="11.5" font-weight="600" fill="${theme.muted}">${escapeXml(ringCap1)}</text>
+      <text x="${cx}" y="165" text-anchor="middle" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="11" font-weight="600" fill="${theme.text}">${escapeXml(ringCap2)}</text>
+    </g>` : '';
+
+  return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+    <rect x="0.5" y="0.5" width="494" height="195" rx="${theme.radius}" fill="${theme.bg}" ${strokeAttr} />
+    <text x="24" y="34" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="17" font-weight="700" fill="${theme.title}">${escapeXml(truncateText(title, 44))}</text>
+    ${rowsMarkup}
+    ${ringMarkup}
+  </svg>`;
+}
+
+function renderPrototypeMiniSvg(slot) {
+  const labels = CARD_I18N[builderState.lang] || CARD_I18N.en;
+  const stats = getDemoStats();
+  const activeStyleObj = builderState.miniStyleMode === 'custom' ? builderState.miniStyle : builderState.mainStyle;
+  const theme = resolveStyleColors(activeStyleObj);
+  const showIcons = builderState.showIcons;
+  const showArrow = builderState.showMiniArrow;
+  const customKicker = (slot.kicker || '').trim().slice(0, 26);
+
+  let data;
+  if (slot.pick === 'custom_repo') {
+    const repoName = (slot.repo || 'MyRepo').trim() || 'MyRepo';
+    data = {
+      kicker: customKicker || labels.miniRepo,
+      icon: SVG_ICONS.repo,
+      repoName,
+      rightTop: formatProtoDownloads(2410),
+      rightBottom: formatProtoReleases(6)
+    };
+  } else if (slot.pick === 'latest') {
+    const r = stats.latestRelease;
+    data = {
+      kicker: customKicker || labels.miniLatest,
+      icon: SVG_ICONS.clock,
+      repoName: r.repo,
+      rightTop: truncateText(r.tag, 12),
+      rightBottom: formatProtoDownloads(r.downloads)
+    };
+  } else if (slot.pick === 'popular') {
+    const r = stats.topRelease;
+    data = {
+      kicker: customKicker || labels.miniPopular,
+      icon: SVG_ICONS.star,
+      repoName: r.repo,
+      rightTop: truncateText(r.tag, 12),
+      rightBottom: formatProtoDownloads(r.downloads)
+    };
+  } else {
+    const rankMatch = /^top(\d+)$/.exec(slot.pick || 'top1');
+    const rank = rankMatch ? Math.max(1, parseInt(rankMatch[1], 10)) : 1;
+    const item = stats.rankedRepos[rank - 1] || { name: `Repo #${rank}`, downloads: 850, releasesCount: 3 };
+    data = {
+      kicker: customKicker || labels.miniTopRank.replace('{rank}', String(rank)),
+      icon: SVG_ICONS.repo,
+      repoName: item.name,
+      rightTop: formatProtoDownloads(item.downloads),
+      rightBottom: formatProtoReleases(item.releasesCount)
+    };
+  }
+
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+  const kickerX = showIcons ? 34 : 16;
+  const rightX = showArrow ? 279 : 299;
+
+  return `<svg width="315" height="61" viewBox="0 0 315 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
+    <rect x="0.5" y="0.5" width="314" height="60" rx="${theme.radius}" fill="${theme.bg}" ${strokeAttr} />
+    ${showIcons ? `<svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}"><path d="${data.icon}" /></svg>` : ''}
+    <text x="${kickerX}" y="23" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="10" font-weight="700" letter-spacing="0.04em" fill="${theme.muted}">${escapeXml(data.kicker)}</text>
+    <text x="16" y="45" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="${theme.title}">${escapeXml(truncateText(data.repoName, 21))}</text>
+    <text x="${rightX}" y="23" text-anchor="end" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" font-weight="700" fill="${theme.textStrong}">${escapeXml(data.rightTop)}</text>
+    <text x="${rightX}" y="44" text-anchor="end" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="11" font-weight="500" fill="${theme.muted}">${escapeXml(data.rightBottom)}</text>
+    ${showArrow ? `<svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}"><path d="${SVG_ICONS.arrowUpRight}" /></svg>` : ''}
+  </svg>`;
+}
+
+function appendColorParams(params, styleObj) {
+  const base = CARD_THEMES[styleObj.theme] || CARD_THEMES.dark;
+  const tTitle = normalizeHex6(styleObj.title);
+  const tIcon = normalizeHex6(styleObj.icon);
+  const tRing = normalizeHex6(styleObj.ringProgress);
+
+  // If title & ring match and differ from theme default, emit compact accent= when icon also matches
+  const baseDefaultAccent = tTitle && tTitle === tRing && tTitle === tIcon &&
+    (tTitle !== base.title || tIcon !== base.icon || tRing !== base.ringProgress);
+
+  if (baseDefaultAccent) {
+    params.push(['accent', stripHash(tTitle)]);
+  } else {
+    if (tTitle && tTitle !== base.title) params.push(['title_color', stripHash(tTitle)]);
+    if (tIcon && tIcon !== base.icon) params.push(['icon', stripHash(tIcon)]);
+    if (tRing && tRing !== base.ringProgress) params.push(['ring_color', stripHash(tRing)]);
+  }
+
+  if (styleObj.transparentBg) {
+    params.push(['bg', 'transparent']);
+  } else {
+    const tBg = normalizeHex6(styleObj.bg);
+    if (tBg && tBg !== base.bg) params.push(['bg', stripHash(tBg)]);
+  }
+
+  if (styleObj.hideBorder) {
+    params.push(['hide_border', '1']);
+  } else {
+    const tBorder = normalizeHex6(styleObj.border);
+    if (tBorder && tBorder !== base.border) params.push(['border', stripHash(tBorder)]);
+  }
+
+  const tText = normalizeHex6(styleObj.text);
+  if (tText && tText !== base.text) params.push(['text_color', stripHash(tText)]);
+
+  const tStrong = normalizeHex6(styleObj.textStrong);
+  if (tStrong && tStrong !== base.textStrong) params.push(['value_color', stripHash(tStrong)]);
+
+  const tMuted = normalizeHex6(styleObj.muted);
+  if (tMuted && tMuted !== base.muted) params.push(['muted_color', stripHash(tMuted)]);
+
+  const tTrack = normalizeHex6(styleObj.ringTrack);
+  if (tTrack && tTrack !== base.ringTrack) params.push(['ring_track', stripHash(tTrack)]);
+
+  if (Number(styleObj.radius) !== 8) {
+    params.push(['radius', String(Number(styleObj.radius))]);
+  }
+}
+
+function buildQueryString(pairs) {
+  return pairs
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+}
+
+function buildMainCardUrl() {
+  const domain = sanitizeBaseUrl(builderState.vercelDomain, DEFAULT_VERCEL_DOMAIN);
+  const user = (builderState.user || 'c7ay').trim() || 'c7ay';
+  const isRepoMode = builderState.mode === 'repo';
+  const repo = (builderState.repo || '').trim();
+
+  const params = [['user', user]];
+  if (isRepoMode && repo) {
+    params.push(['repo', repo]);
+  }
+  params.push(['theme', builderState.mainStyle.theme]);
+  appendColorParams(params, builderState.mainStyle);
+
+  const defaultOrder = isRepoMode
+    ? ['downloads', 'releases', 'latest', 'popular']
+    : ['downloads', 'releases', 'top_repo', 'latest', 'popular'];
+  const currentFields = builderState.fields
+    .filter(f => f.enabled && (!isRepoMode || f.key !== 'top_repo'))
+    .map(f => f.key);
+
+  if (currentFields.join(',') !== defaultOrder.join(',')) {
+    params.push(['fields', currentFields.length ? currentFields.join(',') : 'none']);
+  }
+
+  if (builderState.ringMode !== 'auto') {
+    params.push(['ring', builderState.ringMode]);
+  }
+  if (!builderState.showIcons) {
+    params.push(['icons', '0']);
+  }
+  if (!builderState.animate && builderState.ringMode !== 'none') {
+    params.push(['animate', '0']);
+  }
+  if (builderState.numFormat === 'full') {
+    params.push(['num_format', 'full']);
+  }
+  if ((builderState.customTitle || '').trim()) {
+    params.push(['title', builderState.customTitle.trim()]);
+  }
+  params.push(['lang', builderState.lang]);
+
+  return `${domain}/api/card?${buildQueryString(params)}`;
+}
+
+function buildMiniCardUrls(slot) {
+  const domain = sanitizeBaseUrl(builderState.vercelDomain, DEFAULT_VERCEL_DOMAIN);
+  const user = (builderState.user || 'c7ay').trim() || 'c7ay';
+  const styleObj = builderState.miniStyleMode === 'custom' ? builderState.miniStyle : builderState.mainStyle;
+
+  const imgParams = [
+    ['user', user],
+    ['view', 'mini']
+  ];
+
+  let linkUrl;
+  let altText;
+
+  if (slot.pick === 'custom_repo') {
+    const repoName = (slot.repo || 'MyRepo').trim() || 'MyRepo';
+    imgParams.push(['repo', repoName]);
+    linkUrl = `${WEB_HOST}/${encodeURIComponent(user)}/${encodeURIComponent(repoName)}/releases`;
+    altText = repoName;
+  } else {
+    imgParams.push(['pick', slot.pick]);
+    linkUrl = `${domain}/api/card?${buildQueryString([['user', user], ['pick', slot.pick], ['go', '1']])}`;
+    altText = slot.pick === 'latest'
+      ? 'Latest Release'
+      : slot.pick === 'popular'
+        ? 'Most Popular'
+        : `Top #${slot.pick.replace('top', '')} Repo`;
+  }
+
+  imgParams.push(['theme', styleObj.theme]);
+  appendColorParams(imgParams, styleObj);
+
+  if (!builderState.showIcons) {
+    imgParams.push(['icons', '0']);
+  }
+  if (!builderState.showMiniArrow) {
+    imgParams.push(['arrow', '0']);
+  }
+  if (builderState.numFormat === 'full') {
+    imgParams.push(['num_format', 'full']);
+  }
+  if ((slot.kicker || '').trim()) {
+    imgParams.push(['kicker', slot.kicker.trim()]);
+  }
+  imgParams.push(['lang', builderState.lang]);
+
+  return {
+    imgUrl: `${domain}/api/card?${buildQueryString(imgParams)}`,
+    linkUrl,
+    altText
+  };
+}
+
+function generateReadmeCode() {
+  const user = (builderState.user || 'c7ay').trim() || 'c7ay';
+  const repo = (builderState.repo || '').trim();
+  const isRepoMode = builderState.mode === 'repo';
+  const mainImgUrl = buildMainCardUrl();
+  const mainLinkUrl = buildMainDashboardLink();
+  const mainAlt = (builderState.customTitle || '').trim() ||
+    (isRepoMode && repo ? `Release Stats • ${repo}` : `Releases • ${user}`);
+
+  const hasMini = !isRepoMode && builderState.showMiniCards && builderState.miniSlots.length > 0;
+
+  if (builderState.codeFormat === 'url') {
+    if (!hasMini) return mainImgUrl;
+    const lines = [mainImgUrl];
+    builderState.miniSlots.forEach(slot => {
+      lines.push(buildMiniCardUrls(slot).imgUrl);
+    });
+    return lines.join('\n');
+  }
+
+  if (builderState.codeFormat === 'markdown') {
+    const lines = [`[![${mainAlt}](${mainImgUrl})](${mainLinkUrl})`];
+    if (hasMini) {
+      builderState.miniSlots.forEach(slot => {
+        const m = buildMiniCardUrls(slot);
+        lines.push(`[![${m.altText}](${m.imgUrl})](${m.linkUrl})`);
+      });
+    }
+    return lines.join('\n');
+  }
+
+  if (!hasMini) {
+    return `<a href="${mainLinkUrl}">\n  <img src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" />\n</a>`;
+  }
+
+  const lines = [
+    '<p align="left">',
+    `  <a href="${mainLinkUrl}">`,
+    `    <img align="left" src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" />`,
+    '  </a>'
+  ];
+
+  builderState.miniSlots.forEach((slot, idx) => {
+    const m = buildMiniCardUrls(slot);
+    const br = idx < builderState.miniSlots.length - 1 ? '<br/>' : '';
+    lines.push(`  <a href="${m.linkUrl}">`);
+    lines.push(`    <img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" />`);
+    lines.push(`  </a>${br}`);
+  });
+
+  lines.push('</p>');
+  lines.push('<br clear="left"/>');
+  return lines.join('\n');
+}
+
+function updateBuilderPreviewAndCode() {
+  const stage = document.getElementById('previewStage');
+  stage.className = 'preview-stage ' + (builderState.previewCanvas === 'light' ? 'canvas-light' : 'canvas-dark');
+
+  document.querySelectorAll('#previewCanvasToggle .seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.canvas === builderState.previewCanvas);
+  });
+  document.querySelectorAll('#codeFormatToggle .seg-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.fmt === builderState.codeFormat);
+  });
+
+  const isRepoMode = builderState.mode === 'repo';
+  const hasMini = !isRepoMode && builderState.showMiniCards && builderState.miniSlots.length > 0;
+  const mainSvg = renderPrototypeMainSvg();
+  const mainLinkUrl = buildMainDashboardLink();
+
+  if (!hasMini) {
+    stage.innerHTML = `<div class="preview-svg-link" title="${escapeHtml(t('clickPreviewMsg') + mainLinkUrl)}">${mainSvg}</div>`;
+  } else {
+    const miniHtml = builderState.miniSlots.map(slot => {
+      const m = buildMiniCardUrls(slot);
+      return `<div class="preview-svg-link" title="${escapeHtml(t('clickPreviewMsg') + m.linkUrl)}">${renderPrototypeMiniSvg(slot)}</div>`;
+    }).join('');
+    stage.innerHTML = `
+      <div class="preview-combo">
+        <div class="preview-main-slot preview-svg-link" title="${escapeHtml(t('clickPreviewMsg') + mainLinkUrl)}">${mainSvg}</div>
+        <div class="preview-mini-stack">${miniHtml}</div>
+      </div>`;
+  }
+
+  document.getElementById('generatedCode').value = generateReadmeCode();
+  const footerHint = document.getElementById('codeFooterHint');
+  footerHint.textContent = (builderState.codeFormat === 'markdown' && hasMini)
+    ? t('codeFooterMdCombo')
+    : t('codeFooterDefault');
+}
+
+function setPreviewCanvas(canvas) {
+  builderState.previewCanvas = canvas === 'light' ? 'light' : 'dark';
+  updateBuilderPreviewAndCode();
+}
+
+function setCodeFormat(fmt) {
+  builderState.codeFormat = (fmt === 'markdown' || fmt === 'url') ? fmt : 'html';
+  updateBuilderPreviewAndCode();
+}
+
+function copyGeneratedCode() {
+  const ta = document.getElementById('generatedCode');
+  const text = ta.value;
+  const feedback = document.getElementById('copyFeedback');
+  const showSuccess = () => {
+    feedback.textContent = t('copiedCode');
+    feedback.classList.remove('hidden');
+    clearTimeout(copyGeneratedCode._timer);
+    copyGeneratedCode._timer = setTimeout(() => {
+      feedback.classList.add('hidden');
+    }, 2000);
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(showSuccess).catch(() => {
+      ta.select();
+      document.execCommand('copy');
+      showSuccess();
+    });
+  } else {
+    ta.select();
+    document.execCommand('copy');
+    showSuccess();
+  }
+}
+
+function resetBuilder() {
+  const keepUser = appState.currentUser || 'c7ay';
+  builderState = createInitialBuilderState(appState.lang);
+  builderState.user = keepUser;
+  renderBuilder();
+}
+
+function applyPresetToTarget(targetKey, presetId) {
+  const preset = CARD_COLOR_PRESETS.find(p => p.id === presetId);
+  if (!preset) return;
+  const target = builderState[targetKey];
+  target.theme = preset.theme;
+  target.bg = preset.bg;
+  target.transparentBg = false;
+  target.border = preset.border;
+  target.hideBorder = false;
+  target.title = preset.title;
+  target.icon = preset.icon;
+  target.text = preset.text;
+  target.textStrong = preset.value;
+  target.muted = preset.muted;
+  target.ringProgress = preset.ring;
+  target.ringTrack = preset.ringTrack;
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function changeBaseTheme(targetKey, themeKey) {
+  const fresh = createDefaultColorSet(themeKey);
+  const currentRadius = builderState[targetKey].radius;
+  builderState[targetKey] = fresh;
+  builderState[targetKey].radius = currentRadius;
+  if (targetKey === 'mainStyle' && builderState.miniStyleMode === 'inherit') {
+    builderState.previewCanvas = themeKey === 'light' ? 'light' : 'dark';
+  }
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function setStyleColor(targetKey, prop, rawValue, syncPickerId) {
+  const hex = normalizeHex6(rawValue);
+  if (!hex) return;
+  builderState[targetKey][prop] = hex;
+  if (syncPickerId) {
+    const el = document.getElementById(syncPickerId);
+    if (el) el.value = hex;
+  }
+  updateBuilderPreviewAndCode();
+}
+
+function moveField(index, delta) {
+  const next = index + delta;
+  if (next < 0 || next >= builderState.fields.length) return;
+  const arr = builderState.fields;
+  const tmp = arr[index];
+  arr[index] = arr[next];
+  arr[next] = tmp;
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function moveMiniSlot(index, delta) {
+  const next = index + delta;
+  if (next < 0 || next >= builderState.miniSlots.length) return;
+  const arr = builderState.miniSlots;
+  const tmp = arr[index];
+  arr[index] = arr[next];
+  arr[next] = tmp;
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function addMiniSlot() {
+  if (builderState.miniSlots.length >= 4) return;
+  const defaults = ['top1', 'latest', 'top2', 'popular'];
+  const nextPick = defaults[builderState.miniSlots.length] || 'top3';
+  builderState.miniSlots.push({ pick: nextPick, repo: '', kicker: '' });
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function removeMiniSlot(index) {
+  if (builderState.miniSlots.length <= 1) return;
+  builderState.miniSlots.splice(index, 1);
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
+function renderColorFieldMarkup({ idPrefix, targetKey, prop, label, disabled }) {
+  const val = builderState[targetKey][prop];
+  const colorId = `${idPrefix}_${prop}_picker`;
+  const textId = `${idPrefix}_${prop}_hex`;
+  return `
+    <div class="color-control">
+      <span class="field-label">${escapeHtml(label)}</span>
+      <div class="color-input-wrap">
+        <input type="color" id="${colorId}" value="${escapeHtml(val)}" ${disabled ? 'disabled' : ''}
+          oninput="setStyleColor('${targetKey}','${prop}',this.value,'${textId}')" />
+        <input type="text" class="color-hex" id="${textId}" value="${escapeHtml(val)}" maxlength="7" ${disabled ? 'disabled' : ''}
+          oninput="setStyleColor('${targetKey}','${prop}',this.value,'${colorId}')" />
+      </div>
+    </div>`;
+}
+
+function renderStyleControlsBlock(targetKey, idPrefix) {
+  const styleObj = builderState[targetKey];
+  const isMain = targetKey === 'mainStyle';
+
+  const presetChips = CARD_COLOR_PRESETS.map(p => `
+    <button type="button" class="preset-chip" onclick="applyPresetToTarget('${targetKey}','${p.id}')">
+      <span class="preset-dot" style="background:${p.dot}"></span>
+      <span>${escapeHtml(p.label)}</span>
+    </button>`).join('');
+
+  return `
+    <div class="field-group">
+      <span class="field-label">${escapeHtml(t('lblBaseTheme'))}</span>
+      <div class="seg-group">
+        <button type="button" class="seg-btn ${styleObj.theme === 'dark' ? 'active' : ''}" onclick="changeBaseTheme('${targetKey}','dark')">${escapeHtml(t('themeDark'))}</button>
+        <button type="button" class="seg-btn ${styleObj.theme === 'light' ? 'active' : ''}" onclick="changeBaseTheme('${targetKey}','light')">${escapeHtml(t('themeLight'))}</button>
+        <button type="button" class="seg-btn ${styleObj.theme === 'dimmed' ? 'active' : ''}" onclick="changeBaseTheme('${targetKey}','dimmed')">${escapeHtml(t('themeDimmed'))}</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <span class="field-label">${escapeHtml(t('lblPresets'))}</span>
+      <div class="preset-grid">${presetChips}</div>
+    </div>
+
+    <div class="color-grid">
+      ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'bg', label: t('lblBgColor'), disabled: styleObj.transparentBg })}
+      ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'border', label: t('lblBorderColor'), disabled: styleObj.hideBorder })}
+    </div>
+
+    <div class="check-row">
+      <label class="check-label">
+        <input type="checkbox" ${styleObj.transparentBg ? 'checked' : ''}
+          onchange="builderState['${targetKey}'].transparentBg=this.checked; renderBuilderControls(); updateBuilderPreviewAndCode();" />
+        <span>${escapeHtml(t('lblTransparent'))}</span>
+      </label>
+      <label class="check-label">
+        <input type="checkbox" ${styleObj.hideBorder ? 'checked' : ''}
+          onchange="builderState['${targetKey}'].hideBorder=this.checked; renderBuilderControls(); updateBuilderPreviewAndCode();" />
+        <span>${escapeHtml(t('lblHideBorder'))}</span>
+      </label>
+    </div>
+
+    <div class="color-grid">
+      ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'title', label: t('lblTitleColor'), disabled: false })}
+      ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'icon', label: t('lblIconColor'), disabled: false })}
+    </div>
+
+    <details class="sub-details">
+      <summary>▸ ${escapeHtml(t('lblFineColors'))}</summary>
+      <div class="color-grid">
+        ${isMain ? renderColorFieldMarkup({ idPrefix, targetKey, prop: 'text', label: t('lblTextColor'), disabled: false }) : ''}
+        ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'textStrong', label: t('lblValueColor'), disabled: false })}
+        ${renderColorFieldMarkup({ idPrefix, targetKey, prop: 'muted', label: t('lblMutedColor'), disabled: false })}
+        ${isMain ? renderColorFieldMarkup({ idPrefix, targetKey, prop: 'ringProgress', label: t('lblRingColor'), disabled: false }) : ''}
+        ${isMain ? renderColorFieldMarkup({ idPrefix, targetKey, prop: 'ringTrack', label: t('lblRingTrack'), disabled: false }) : ''}
+      </div>
+    </details>
+
+    <div class="field-group">
+      <div class="field-label-row">
+        <span class="field-label">${escapeHtml(t('lblRadius'))}</span>
+        <span class="range-val" id="${idPrefix}_radius_val">${styleObj.radius}px</span>
+      </div>
+      <div class="range-row">
+        <input type="range" min="0" max="20" step="1" value="${styleObj.radius}"
+          oninput="builderState['${targetKey}'].radius=Number(this.value); document.getElementById('${idPrefix}_radius_val').textContent=this.value+'px'; updateBuilderPreviewAndCode();" />
+      </div>
+    </div>`;
+}
+
+function renderBuilderControls() {
+  const root = document.getElementById('builderControlsRoot');
+  const isRepoMode = builderState.mode === 'repo';
+  const fieldLabels = {
+    downloads: t('fieldDownloads'),
+    releases: t('fieldReleases'),
+    top_repo: t('fieldTopRepo'),
+    latest: t('fieldLatest'),
+    popular: t('fieldPopular')
+  };
+
+  const fieldsListHtml = builderState.fields.map((f, idx) => {
+    const profileOnlyDisabled = isRepoMode && f.key === 'top_repo';
+    return `
+      <div class="order-item ${profileOnlyDisabled ? 'disabled-item' : ''}">
+        <label class="order-item-left">
+          <input type="checkbox" ${f.enabled && !profileOnlyDisabled ? 'checked' : ''} ${profileOnlyDisabled ? 'disabled' : ''}
+            onchange="builderState.fields[${idx}].enabled=this.checked; updateBuilderPreviewAndCode();" />
+          <span class="order-item-name">${escapeHtml(fieldLabels[f.key])}</span>
+          ${profileOnlyDisabled ? `<span class="order-item-sub">(${escapeHtml(t('profileOnlyNote'))})</span>` : ''}
+        </label>
+        <div class="order-actions">
+          <button type="button" class="mini-icon-btn" title="${escapeHtml(t('moveUp'))}" ${idx === 0 ? 'disabled' : ''} onclick="moveField(${idx}, -1)">↑</button>
+          <button type="button" class="mini-icon-btn" title="${escapeHtml(t('moveDown'))}" ${idx === builderState.fields.length - 1 ? 'disabled' : ''} onclick="moveField(${idx}, 1)">↓</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  const miniSlotsHtml = builderState.miniSlots.map((slot, idx) => `
+    <div class="mini-slot-card">
+      <div class="mini-slot-top">
+        <span class="mini-slot-badge">${escapeHtml(t('miniSlotLabel').replace('{n}', String(idx + 1)))}</span>
+        <div class="order-actions">
+          <button type="button" class="mini-icon-btn" title="${escapeHtml(t('moveUp'))}" ${idx === 0 ? 'disabled' : ''} onclick="moveMiniSlot(${idx}, -1)">↑</button>
+          <button type="button" class="mini-icon-btn" title="${escapeHtml(t('moveDown'))}" ${idx === builderState.miniSlots.length - 1 ? 'disabled' : ''} onclick="moveMiniSlot(${idx}, 1)">↓</button>
+          <button type="button" class="mini-icon-btn danger" title="${escapeHtml(t('removeSlot'))}" ${builderState.miniSlots.length <= 1 ? 'disabled' : ''} onclick="removeMiniSlot(${idx})">✕</button>
+        </div>
+      </div>
+      <div class="field-row-2">
+        <select class="input-sm" onchange="builderState.miniSlots[${idx}].pick=this.value; renderBuilderControls(); updateBuilderPreviewAndCode();">
+          <option value="top1" ${slot.pick === 'top1' ? 'selected' : ''}>${escapeHtml(t('pickTop1'))}</option>
+          <option value="latest" ${slot.pick === 'latest' ? 'selected' : ''}>${escapeHtml(t('pickLatest'))}</option>
+          <option value="top2" ${slot.pick === 'top2' ? 'selected' : ''}>${escapeHtml(t('pickTop2'))}</option>
+          <option value="top3" ${slot.pick === 'top3' ? 'selected' : ''}>${escapeHtml(t('pickTop3'))}</option>
+          <option value="popular" ${slot.pick === 'popular' ? 'selected' : ''}>${escapeHtml(t('pickPopular'))}</option>
+          <option value="custom_repo" ${slot.pick === 'custom_repo' ? 'selected' : ''}>${escapeHtml(t('pickCustomRepo'))}</option>
+        </select>
+        <input type="text" class="input-sm" value="${escapeHtml(slot.kicker)}" placeholder="${escapeHtml(t('phMiniKicker'))}"
+          oninput="builderState.miniSlots[${idx}].kicker=this.value; updateBuilderPreviewAndCode();" />
+      </div>
+      ${slot.pick === 'custom_repo' ? `
+        <input type="text" class="input-sm" value="${escapeHtml(slot.repo)}" placeholder="${escapeHtml(t('phMiniRepo'))}"
+          oninput="builderState.miniSlots[${idx}].repo=this.value; updateBuilderPreviewAndCode();" />` : ''}
+    </div>`).join('');
+
+  const activeRepoBtn = (isRepoMode && appState.selectedRepo && appState.selectedRepo !== builderState.repo)
+    ? `<button type="button" class="text-action-btn" onclick="builderState.repo=appState.selectedRepo; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('useSelectedRepo').replace('{repo}', appState.selectedRepo))}</button>`
+    : '';
+
+  const titlePlaceholder = t('phCustomTitle').replace('{name}', isRepoMode ? (builderState.repo || 'Repo') : (builderState.user || 'c7ay'));
+
+  root.innerHTML = `
+    <div class="panel">
+      <div class="panel-header"><h3 class="panel-title">${escapeHtml(t('secTarget'))}</h3></div>
+      <div class="panel-body">
+        <div class="field-row-2">
+          <div class="field-group">
+            <label class="field-label" for="b_user">${escapeHtml(t('lblUsername'))}</label>
+            <input type="text" id="b_user" class="input-sm" value="${escapeHtml(builderState.user)}" placeholder="c7ay"
+              oninput="builderState.user=this.value; updateBuilderPreviewAndCode();" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="b_lang">${escapeHtml(t('lblCardLang'))}</label>
+            <select id="b_lang" class="input-sm" onchange="builderState.lang=this.value; updateBuilderPreviewAndCode();">
+              <option value="en" ${builderState.lang === 'en' ? 'selected' : ''}>English (en)</option>
+              <option value="ru" ${builderState.lang === 'ru' ? 'selected' : ''}>Русский (ru)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">${escapeHtml(t('lblMode'))}</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn ${!isRepoMode ? 'active' : ''}" onclick="builderState.mode='profile'; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('modeProfile'))}</button>
+            <button type="button" class="seg-btn ${isRepoMode ? 'active' : ''}" onclick="builderState.mode='repo'; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('modeRepo'))}</button>
+          </div>
+        </div>
+
+        ${isRepoMode ? `
+          <div class="field-group">
+            <div class="field-label-row">
+              <label class="field-label" for="b_repo">${escapeHtml(t('lblRepoName'))}</label>
+              ${activeRepoBtn}
+            </div>
+            <input type="text" id="b_repo" class="input-sm" value="${escapeHtml(builderState.repo)}" placeholder="KeyBoopWin"
+              oninput="builderState.repo=this.value; updateBuilderPreviewAndCode();" />
+          </div>` : ''}
+
+        <div class="field-group">
+          <label class="field-label" for="b_title">${escapeHtml(t('lblCustomTitle'))}</label>
+          <input type="text" id="b_title" class="input-sm" value="${escapeHtml(builderState.customTitle)}" placeholder="${escapeHtml(titlePlaceholder)}"
+            oninput="builderState.customTitle=this.value; updateBuilderPreviewAndCode();" />
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label class="field-label" for="b_vercel">${escapeHtml(t('lblVercelDomain'))}</label>
+            ${builderState.vercelDomain !== DEFAULT_VERCEL_DOMAIN ? `<button type="button" class="text-action-btn" onclick="builderState.vercelDomain=DEFAULT_VERCEL_DOMAIN; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('resetDefault'))}</button>` : ''}
+          </div>
+          <input type="url" id="b_vercel" class="input-sm" value="${escapeHtml(builderState.vercelDomain)}" placeholder="${DEFAULT_VERCEL_DOMAIN}"
+            oninput="builderState.vercelDomain=this.value; updateBuilderPreviewAndCode();" />
+          <span class="field-hint">${escapeHtml(t('hintVercelFork'))}</span>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label class="field-label" for="b_dash">${escapeHtml(t('lblDashboardUrl'))}</label>
+            ${builderState.dashboardUrl !== DEFAULT_DASHBOARD_BASE ? `<button type="button" class="text-action-btn" onclick="builderState.dashboardUrl=DEFAULT_DASHBOARD_BASE; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('resetDefault'))}</button>` : ''}
+          </div>
+          <input type="url" id="b_dash" class="input-sm" value="${escapeHtml(builderState.dashboardUrl)}" placeholder="${DEFAULT_DASHBOARD_BASE}"
+            oninput="builderState.dashboardUrl=this.value; updateBuilderPreviewAndCode();" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><h3 class="panel-title">${escapeHtml(t('secFields'))}</h3></div>
+      <div class="panel-body">
+        <div class="field-group">
+          <span class="field-label">${escapeHtml(t('lblFieldsOrder'))}</span>
+          <div class="order-list">${fieldsListHtml}</div>
+        </div>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label class="field-label" for="b_ring">${escapeHtml(t('lblRingMode'))}</label>
+            <select id="b_ring" class="input-sm" onchange="builderState.ringMode=this.value; updateBuilderPreviewAndCode();">
+              <option value="auto" ${builderState.ringMode === 'auto' ? 'selected' : ''}>${escapeHtml(t('ringAuto'))}</option>
+              ${!isRepoMode ? `<option value="top_repo" ${builderState.ringMode === 'top_repo' ? 'selected' : ''}>${escapeHtml(t('ringTopRepo'))}</option>` : ''}
+              <option value="latest" ${builderState.ringMode === 'latest' ? 'selected' : ''}>${escapeHtml(t('ringLatest'))}</option>
+              <option value="popular" ${builderState.ringMode === 'popular' ? 'selected' : ''}>${escapeHtml(t('ringPopular'))}</option>
+              <option value="none" ${builderState.ringMode === 'none' ? 'selected' : ''}>${escapeHtml(t('ringNone'))}</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="b_numfmt">${escapeHtml(t('lblNumFormat'))}</label>
+            <select id="b_numfmt" class="input-sm" onchange="builderState.numFormat=this.value; updateBuilderPreviewAndCode();">
+              <option value="compact" ${builderState.numFormat === 'compact' ? 'selected' : ''}>${escapeHtml(t('numCompact'))}</option>
+              <option value="full" ${builderState.numFormat === 'full' ? 'selected' : ''}>${escapeHtml(t('numFull'))}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="check-row">
+          <label class="check-label">
+            <input type="checkbox" ${builderState.showIcons ? 'checked' : ''}
+              onchange="builderState.showIcons=this.checked; updateBuilderPreviewAndCode();" />
+            <span>${escapeHtml(t('lblShowIcons'))}</span>
+          </label>
+          <label class="check-label">
+            <input type="checkbox" ${builderState.animate ? 'checked' : ''}
+              onchange="builderState.animate=this.checked; updateBuilderPreviewAndCode();" />
+            <span>${escapeHtml(t('lblAnimateRing'))}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><h3 class="panel-title">${escapeHtml(t('secAppearance'))}</h3></div>
+      <div class="panel-body">
+        ${renderStyleControlsBlock('mainStyle', 'main')}
+      </div>
+    </div>
+
+    ${!isRepoMode ? `
+      <div class="panel">
+        <div class="panel-header">
+          <h3 class="panel-title">${escapeHtml(t('secMiniCards'))}</h3>
+        </div>
+        <div class="panel-body">
+          <label class="check-label">
+            <input type="checkbox" ${builderState.showMiniCards ? 'checked' : ''}
+              onchange="builderState.showMiniCards=this.checked; renderBuilderControls(); updateBuilderPreviewAndCode();" />
+            <span>${escapeHtml(t('lblEnableMini'))}</span>
+          </label>
+
+          ${builderState.showMiniCards ? `
+            <span class="field-hint">${escapeHtml(t('miniAlignHint'))}</span>
+            <div class="order-list">${miniSlotsHtml}</div>
+            <div class="field-label-row">
+              <label class="check-label">
+                <input type="checkbox" ${builderState.showMiniArrow ? 'checked' : ''}
+                  onchange="builderState.showMiniArrow=this.checked; updateBuilderPreviewAndCode();" />
+                <span>${escapeHtml(t('lblShowArrow'))}</span>
+              </label>
+              ${builderState.miniSlots.length < 4 ? `<button type="button" class="btn-control btn-sm" onclick="addMiniSlot()">${escapeHtml(t('btnAddMini'))}</button>` : ''}
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">${escapeHtml(t('lblMiniStyleMode'))}</span>
+              <div class="seg-group">
+                <button type="button" class="seg-btn ${builderState.miniStyleMode === 'inherit' ? 'active' : ''}" onclick="builderState.miniStyleMode='inherit'; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('miniSameStyle'))}</button>
+                <button type="button" class="seg-btn ${builderState.miniStyleMode === 'custom' ? 'active' : ''}" onclick="builderState.miniStyleMode='custom'; renderBuilderControls(); updateBuilderPreviewAndCode();">${escapeHtml(t('miniCustomStyle'))}</button>
+              </div>
+            </div>
+
+            ${builderState.miniStyleMode === 'custom' ? renderStyleControlsBlock('miniStyle', 'mini') : ''}
+          ` : ''}
+        </div>
+      </div>` : ''}
+  `;
+}
+
+function renderBuilder() {
+  document.getElementById('builderHeading').textContent = t('builderHeading');
+  document.getElementById('builderNoApiBadge').textContent = t('builderNoApiBadge');
+  document.getElementById('builderResetBtn').textContent = t('builderReset');
+  document.getElementById('builderBackBtn').textContent = t('builderBack');
+  document.getElementById('previewTitle').textContent = t('previewTitle');
+  document.getElementById('previewDarkBtn').textContent = t('previewDarkCanvas');
+  document.getElementById('previewLightBtn').textContent = t('previewLightCanvas');
+  document.getElementById('codePanelTitle').textContent = t('codePanelTitle');
+  document.getElementById('copyCodeBtn').textContent = t('copyCode');
+
+  renderBuilderControls();
+  updateBuilderPreviewAndCode();
+}
+
 function renderAll() {
   renderControls();
-  renderRepos();
-  renderStats();
+  const isBuilder = appState.activeView === 'builder';
+  document.getElementById('dashboardView').classList.toggle('hidden', isBuilder);
+  document.getElementById('builderView').classList.toggle('hidden', !isBuilder);
+
+  if (isBuilder) {
+    renderBuilder();
+  } else {
+    renderRepos();
+    renderStats();
+  }
 }
+
+/* ================= GITHUB API DASHBOARD FETCHING ================= */
 
 async function loadRepos() {
   const inputEl = document.getElementById('username');
@@ -1034,6 +3062,7 @@ window.addEventListener('DOMContentLoaded', function() {
   const userParam = params.get('user');
   if (userParam && userParam.trim()) {
     document.getElementById('username').value = userParam.trim();
+    builderState.user = userParam.trim();
     loadRepos();
   }
 });
