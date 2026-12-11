@@ -27,10 +27,10 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 #### 1. Full Profile Layout: Main Card + 3 Right Mini-Cards + Pinned Repos with App Icons
 
 <p align="left">
-  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en" alt="Releases • c7ay" /></a>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en" alt="Top #1 Repo" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en" alt="Latest Release" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top2&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en" alt="Top #2 Repo" /></a>
+  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en&v=2" alt="Releases • c7ay" /></a>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1&v=2"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en&v=2" alt="Top #1 Repo" /></a><br/>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1&v=2"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en" alt="Latest Release" /></a><br/>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top2&go=1&v=2"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&accent=f5a448&value_color=a4a6a8&lang=en&v=2" alt="Top #2 Repo" /></a>
 </p>
 
 <p align="left">
