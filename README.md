@@ -61,24 +61,22 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 
 </details>
 
-#### 2. Mixed Contrast & Single-Repo Cards
-
-<p align="left">
-  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=blue&lang=en" alt="Releases • c7ay" /></a>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=popular&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=popular&theme=light&accent=green&lang=en" alt="Most Popular Release" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=light&accent=green&lang=en" alt="Latest Release" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=light&accent=green&lang=en" alt="Top #1 Repo" /></a>
-</p>
+#### 2. Single-Repo Card (Tokyo Night Palette) & Contrast Snippets
 
 <p align="left">
   <a href="https://github.com/c7ay/KeyBoopWin/releases"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&repo=KeyBoopWin&theme=dark&bg=1a1b27&border=2f334d&title_color=70a5fd&icon=bf91f3&ring_color=70a5fd&text_color=a9b1d6&value_color=c0caf5&muted_color=565f89&ring_track=292e42&lang=en" alt="KeyBoopWin Tokyo Night" /></a>
 </p>
 
 <details>
-<summary>Show HTML / Markdown snippet</summary>
+<summary>Show Markdown / Contrast HTML snippet</summary>
+
+```markdown
+<!-- Single repository card (Tokyo Night palette) -->
+[![KeyBoopWin](https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&repo=KeyBoopWin&theme=dark&bg=1a1b27&border=2f334d&title_color=70a5fd&icon=bf91f3&ring_color=70a5fd&text_color=a9b1d6&value_color=c0caf5&muted_color=565f89&ring_track=292e42&lang=en)](https://github.com/c7ay/KeyBoopWin/releases)
+```
 
 ```html
-<!-- Mixed Dark Blue + Light Green mini-cards -->
+<!-- Mixed Dark Blue + Light Green mini-cards (live preview in Russian section below) -->
 <p align="left">
   <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=blue&lang=en" alt="Releases • c7ay" /></a>
   <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=popular&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=popular&theme=light&accent=green&lang=en" alt="Most Popular Release" /></a><br/>
@@ -88,11 +86,6 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 <br clear="left"/>
 ```
 
-```markdown
-<!-- Single repository card (Tokyo Night palette) -->
-[![KeyBoopWin](https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&repo=KeyBoopWin&theme=dark&bg=1a1b27&border=2f334d&title_color=70a5fd&icon=bf91f3&ring_color=70a5fd&text_color=a9b1d6&value_color=c0caf5&muted_color=565f89&ring_track=292e42&lang=en)](https://github.com/c7ay/KeyBoopWin/releases)
-```
-
 </details>
 
 ### ☁️ Self-Hosting on Vercel (Optional)
@@ -100,6 +93,10 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 1. Fork this repository and import it on [vercel.com](https://vercel.com) (**Framework Preset: Other**, leave Build & Output settings empty).
 2. Add a `GITHUB_TOKEN` environment variable in **Project Settings → Environment Variables** (read-only access to public repos) to raise the GitHub API rate limit from **60** to **5,000 requests/hour**, then redeploy.
 3. Paste your own Vercel domain into the **Vercel Domain** field inside the Card Builder.
+
+### 🛠️ Local Usage
+
+Open `index.html` directly in any modern browser — no installation or build step required.
 
 ---
 
@@ -123,44 +120,9 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 
 > 💡 **Совет:** не нужно подбирать параметры URL вручную — откройте **[Конструктор карточек](https://c7ay.github.io/ReleasesStats/)**, настройте всё визуально в реальном времени и скопируйте готовый **HTML-код** в ваш `README.md`.
 
-#### 1. Полный профиль: главная карточка + 3 мини-плашки справа + пины репозиториев с иконками
+#### Контрастная комбинация (Dark + Light) и карточка отдельного репозитория
 
-<p align="left">
-  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Релизы • c7ay" /></a>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #1 репо" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Последний релиз" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top2&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #2 репо" /></a>
-</p>
-
-<p align="left">
-  <a href="https://github.com/c7ay/KeyBoopWin"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=KeyBoopWin&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="KeyBoopWin" /></a>
-  <a href="https://github.com/c7ay/LuminaPhoto"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=LuminaPhoto&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="LuminaPhoto" /></a><br/>
-  <a href="https://github.com/c7ay/Muzeon"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Muzeon&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Muzeon" /></a>
-  <a href="https://github.com/c7ay/Fianho"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Fianho&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Fianho" /></a>
-</p>
-
-<details>
-<summary>Показать HTML-код</summary>
-
-```html
-<p align="left">
-  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Релизы • c7ay" /></a>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #1 репо" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Последний релиз" /></a><br/>
-  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top2&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #2 репо" /></a>
-</p>
-
-<p align="left">
-  <a href="https://github.com/c7ay/KeyBoopWin"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=KeyBoopWin&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="KeyBoopWin" /></a>
-  <a href="https://github.com/c7ay/LuminaPhoto"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=LuminaPhoto&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="LuminaPhoto" /></a><br/>
-  <a href="https://github.com/c7ay/Muzeon"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Muzeon&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Muzeon" /></a>
-  <a href="https://github.com/c7ay/Fianho"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Fianho&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Fianho" /></a>
-</p>
-```
-
-</details>
-
-#### 2. Контрастная комбинация (Dark + Light) и карточка отдельного репозитория
+*(Пример полного профиля с оранжевым акцентом и карточками пинов с иконками смотрите выше в разделе [English](#1-full-profile-layout-main-card--3-right-mini-cards--pinned-repos-with-app-icons).)*
 
 <p align="left">
   <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=blue&lang=ru" alt="Релизы • c7ay" /></a>
@@ -174,7 +136,7 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 </p>
 
 <details>
-<summary>Показать HTML / Markdown-код</summary>
+<summary>Показать HTML / Markdown-код (включая вариант с пинами)</summary>
 
 ```html
 <!-- Тёмная карточка с синим акцентом + светлые зелёные мини-плашки -->
@@ -185,6 +147,23 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
   <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=light&accent=green&lang=ru" alt="Топ #1 репо" /></a>
 </p>
 <br clear="left"/>
+```
+
+```html
+<!-- Полный профиль + 4 пина с иконками (RU) -->
+<p align="left">
+  <a href="https://c7ay.github.io/ReleasesStats/?user=c7ay"><img align="left" src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Релизы • c7ay" /></a>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top1&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top1&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #1 репо" /></a><br/>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=latest&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=latest&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Последний релиз" /></a><br/>
+  <a href="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&pick=top2&go=1"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=mini&pick=top2&theme=dark&accent=f5a448&value_color=a4a6a8&lang=ru" alt="Топ #2 репо" /></a>
+</p>
+
+<p align="left">
+  <a href="https://github.com/c7ay/KeyBoopWin"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=KeyBoopWin&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="KeyBoopWin" /></a>
+  <a href="https://github.com/c7ay/LuminaPhoto"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=LuminaPhoto&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="LuminaPhoto" /></a><br/>
+  <a href="https://github.com/c7ay/Muzeon"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Muzeon&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Muzeon" /></a>
+  <a href="https://github.com/c7ay/Fianho"><img src="https://releasesstatsc7ay.vercel.app/api/card?user=c7ay&view=pin&repo=Fianho&theme=dark&accent=f5a448&value_color=a4a6a8&repo_icon=auto&lang=ru" alt="Fianho" /></a>
+</p>
 ```
 
 ```markdown
@@ -199,3 +178,7 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 1. Сделайте форк репозитория и импортируйте его на [vercel.com](https://vercel.com) (**Framework Preset: Other**, поля Build & Output оставьте пустыми).
 2. В разделе **Project Settings → Environment Variables** добавьте переменную `GITHUB_TOKEN` (токен с правами чтения публичных репозиториев), чтобы увеличить лимит GitHub API с **60** до **5 000 запросов в час**, затем выполните **Redeploy**.
 3. Укажите свой домен Vercel в поле **Домен Vercel (API)** внутри Конструктора карточек.
+
+### 🛠️ Локальный запуск
+
+Просто откройте файл `index.html` в любом современном браузере — установка зависимостей и сборка не требуются.
