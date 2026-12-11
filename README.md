@@ -94,10 +94,6 @@ A lightweight, dependency-free web dashboard, interactive **SVG Card Builder**, 
 2. Add a `GITHUB_TOKEN` environment variable in **Project Settings → Environment Variables** (read-only access to public repos) to raise the GitHub API rate limit from **60** to **5,000 requests/hour**, then redeploy.
 3. Paste your own Vercel domain into the **Vercel Domain** field inside the Card Builder.
 
-### 🛠️ Local Usage
-
-Open `index.html` directly in any modern browser — no installation or build step required.
-
 ---
 
 ## Русский
@@ -178,7 +174,3 @@ Open `index.html` directly in any modern browser — no installation or build st
 1. Сделайте форк репозитория и импортируйте его на [vercel.com](https://vercel.com) (**Framework Preset: Other**, поля Build & Output оставьте пустыми).
 2. В разделе **Project Settings → Environment Variables** добавьте переменную `GITHUB_TOKEN` (токен с правами чтения публичных репозиториев), чтобы увеличить лимит GitHub API с **60** до **5 000 запросов в час**, затем выполните **Redeploy**.
 3. Укажите свой домен Vercel в поле **Домен Vercel (API)** внутри Конструктора карточек.
-
-### 🛠️ Локальный запуск
-
-Просто откройте файл `index.html` в любом современном браузере — установка зависимостей и сборка не требуются.
