@@ -1032,7 +1032,7 @@
   .preview-combo {
     display: inline-flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 16px;
   }
 
   .preview-main-slot {
@@ -1052,7 +1052,7 @@
   .preview-grid-2 {
     display: grid;
     grid-template-columns: repeat(2, max-content);
-    gap: 8px;
+    gap: 6px 4px;
     line-height: 0;
     align-items: start;
   }
@@ -1302,7 +1302,7 @@ const LANGUAGE_COLORS = {
 
 const DEMO_PIN_SAMPLES = [
   { name: 'KeyBoopWin', description: 'Бесплатная программа с открытым исходным кодом для Windows, мгновенно исправляющая раскладку текста.', language: 'C#', stars: 3, forks: 1, downloads: 6740, latestTag: 'v1.0.7', iconColor: '#58a6ff' },
-  { name: 'ComfyUI-PromptHistoryGallery', description: 'Capture ComfyUI prompts and generated images with a history dialog, popup previews, and gallery viewer.', language: 'Python', stars: 1, forks: 0, downloads: 1290, latestTag: 'v2.0', iconColor: '#3fb950' },
+  { name: 'ComfyUI-PromptHistoryGallery-2.0', description: 'Capture ComfyUI prompts and generated images with a history dialog, popup previews, and gallery viewer.', language: 'Python', stars: 1, forks: 0, downloads: 1290, latestTag: 'v2.0', iconColor: '#3fb950' },
   { name: 'LuminaPhoto', description: 'Современный быстрый просмотрщик изображений и лёгкий редактор фотографий для рабочего стола.', language: 'C++', stars: 1, forks: 0, downloads: 840, latestTag: 'v1.4', iconColor: '#fe428e' },
   { name: 'Steam-BB-Code-Toolbar', description: 'Добавляет удобную панель BB-кодов на страницы Steam прямо в текстовые поля ввода.', language: 'JavaScript', stars: 2, forks: 0, downloads: 520, latestTag: 'v1.1', iconColor: '#f1e05a' },
   { name: 'Muzeon', description: 'Программа для парсинга, прослушивания и скачивания треков из открытых источников с редактурой тегов.', language: 'C++', stars: 4, forks: 1, downloads: 1490, latestTag: 'v1.2', iconColor: '#bc8cff' },
@@ -1419,7 +1419,8 @@ const I18N = {
     copyCode: 'Копировать',
     copiedCode: 'Скопировано!',
     codeFooterDefault: 'Данные загрузятся автоматически через ваш Vercel-домен после вставки в README.md.',
-    codeFooterMdCombo: 'Примечание: в Markdown карточки идут столбиком; для двух колонок и выравнивания используйте вкладку HTML.',
+    codeFooterMdCombo: 'В Markdown нет обтекания сбоку, поэтому мини-плашки идут под главной карточкой. Для блока справа используйте вкладку HTML.',
+    codeFooterUrl: 'Вкладка URL выводит прямые ссылки на SVG-картинки. Чтобы вставить кликабельные карточки в README.md, используйте вкладку HTML или Markdown.',
     secTarget: '1. Профиль, репозиторий и домены',
     lblUsername: 'GitHub Username',
     lblMode: 'Режим карточки',
@@ -1476,7 +1477,7 @@ const I18N = {
     secMiniCards: '4. Мини-плашки (справа и ниже слева — без лимита)',
     lblEnableMini: 'Добавить кликабельные мини-плашки',
     miniAlignHint: 'Первые 3 плашки (по 61px) встают справа от главной карточки. Начиная с 4-й, они переносятся вниз слева (по 2 в ряд).',
-    lblBottomMiniWide: 'Растянуть нижние плашки по ширине верхнего блока (405px)',
+    lblBottomMiniWide: 'Растянуть нижние плашки по ширине верхнего блока (411px)',
     btnAddMini: '+ Добавить плашку',
     miniSlotLabel: 'Плашка #{n}',
     miniSlotRightTag: 'справа',
@@ -1574,7 +1575,8 @@ const I18N = {
     copyCode: 'Copy Code',
     copiedCode: 'Copied!',
     codeFooterDefault: 'Real stats are fetched dynamically via your Vercel endpoint once embedded in README.md.',
-    codeFooterMdCombo: 'Note: Markdown stacks cards vertically; use the HTML tab for aligned multi-column layouts.',
+    codeFooterMdCombo: 'Markdown does not support side-by-side float layout, so mini-cards render below the main card. Use the HTML tab for the right-aligned stack.',
+    codeFooterUrl: 'The URL tab outputs raw SVG image links. Use the HTML or Markdown tab to embed clickable cards in README.md.',
     secTarget: '1. Target & Domains',
     lblUsername: 'GitHub Username',
     lblMode: 'Card Mode',
@@ -1631,7 +1633,7 @@ const I18N = {
     secMiniCards: '4. Mini-Cards (Right & Below-Left — Unlimited)',
     lblEnableMini: 'Include clickable mini-cards',
     miniAlignHint: 'First 3 mini-cards (61px each) align beside the main card. From #4 onward they wrap below starting on the left (2 per row).',
-    lblBottomMiniWide: 'Stretch below-row mini-cards to match top width (405px)',
+    lblBottomMiniWide: 'Stretch below-row mini-cards to match top width (411px)',
     btnAddMini: '+ Add Mini-Card',
     miniSlotLabel: 'Slot #{n}',
     miniSlotRightTag: 'right',
@@ -2495,7 +2497,7 @@ function renderPrototypeMiniSvg(slot, cardWidth) {
 }
 
 function renderPrototypePinSvg(slot, idx) {
-  const cardW = 405;
+  const cardW = 411;
   const opts = builderState.pinOptions;
   const cardH = opts.showDesc ? 126 : 90;
   const labels = CARD_I18N[builderState.lang] || CARD_I18N.en;
@@ -2817,7 +2819,7 @@ function generateReadmeCode() {
     const urls = [];
     if (showMain) urls.push(mainImgUrl);
     miniSlots.forEach((slot, i) => {
-      const w = (showMain && i < 3) ? 315 : (builderState.bottomMiniWide ? 405 : 315);
+      const w = (showMain && i < 3) ? 315 : (builderState.bottomMiniWide ? 411 : 315);
       urls.push(buildMiniCardUrls(slot, w).imgUrl);
     });
     pinSlots.forEach((slot, i) => {
@@ -2827,71 +2829,80 @@ function generateReadmeCode() {
   }
 
   if (builderState.codeFormat === 'markdown') {
-    const lines = [];
-    if (showMain) lines.push(`[![${mainAlt}](${mainImgUrl})](${mainLinkUrl})`);
-    miniSlots.forEach((slot, i) => {
-      const w = (showMain && i < 3) ? 315 : (builderState.bottomMiniWide ? 405 : 315);
-      const m = buildMiniCardUrls(slot, w);
-      lines.push(`[![${m.altText}](${m.imgUrl})](${m.linkUrl})`);
-    });
-    pinSlots.forEach((slot, i) => {
-      const p = buildPinCardUrls(slot, i);
-      lines.push(`[![${p.altText}](${p.imgUrl})](${p.linkUrl})`);
-    });
-    return lines.join('\n');
+    const mdBlocks = [];
+    if (showMain) {
+      mdBlocks.push(`[![${mainAlt}](${mainImgUrl})](${mainLinkUrl})`);
+    }
+    if (miniSlots.length > 0) {
+      const miniRows = [];
+      for (let i = 0; i < miniSlots.length; i += 2) {
+        const row = miniSlots.slice(i, i + 2).map((slot, offset) => {
+          const idx = i + offset;
+          const w = (showMain && idx < 3) ? 315 : (builderState.bottomMiniWide ? 411 : 315);
+          const m = buildMiniCardUrls(slot, w);
+          return `[![${m.altText}](${m.imgUrl})](${m.linkUrl})`;
+        });
+        miniRows.push(row.join(' '));
+      }
+      mdBlocks.push(miniRows.join('\n\n'));
+    }
+    if (pinSlots.length > 0) {
+      const pinRows = [];
+      for (let i = 0; i < pinSlots.length; i += 2) {
+        const row = pinSlots.slice(i, i + 2).map((slot, offset) => {
+          const p = buildPinCardUrls(slot, i + offset);
+          return `[![${p.altText}](${p.imgUrl})](${p.linkUrl})`;
+        });
+        pinRows.push(row.join(' '));
+      }
+      mdBlocks.push(pinRows.join('\n\n'));
+    }
+    return mdBlocks.join('\n\n');
   }
 
-  // HTML (GitHub README)
+  // HTML (GitHub README) — keep zero whitespace inside <a>...</a> so GitHub never renders blue "_" underlines
   const blocks = [];
 
   if (showMain) {
     if (miniSlots.length === 0) {
-      blocks.push(`<a href="${mainLinkUrl}">\n  <img src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" />\n</a>`);
+      blocks.push(`<a href="${mainLinkUrl}"><img src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" /></a>`);
     } else {
       const topMini = miniSlots.slice(0, 3);
       const bottomMini = miniSlots.slice(3);
 
       const topLines = [
         '<p align="left">',
-        `  <a href="${mainLinkUrl}">`,
-        `    <img align="left" src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" />`,
-        '  </a>'
+        `  <a href="${mainLinkUrl}"><img align="left" src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" /></a>`
       ];
       topMini.forEach((slot, idx) => {
         const m = buildMiniCardUrls(slot, 315);
         const br = idx < topMini.length - 1 ? '<br/>' : '';
-        topLines.push(`  <a href="${m.linkUrl}">`);
-        topLines.push(`    <img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" />`);
-        topLines.push(`  </a>${br}`);
+        topLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
       });
       topLines.push('</p>');
       topLines.push('<br clear="left"/>');
       blocks.push(topLines.join('\n'));
 
       if (bottomMini.length > 0) {
-        const bottomWidth = builderState.bottomMiniWide ? 405 : 315;
+        const bottomWidth = builderState.bottomMiniWide ? 411 : 315;
         const bLines = ['<p align="left">'];
         bottomMini.forEach((slot, idx) => {
           const m = buildMiniCardUrls(slot, bottomWidth);
           const isRowEnd = (idx % 2 === 1) && (idx < bottomMini.length - 1);
           const br = isRowEnd ? '<br/>' : '';
-          bLines.push(`  <a href="${m.linkUrl}">`);
-          bLines.push(`    <img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" />`);
-          bLines.push(`  </a>${br}`);
+          bLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
         });
         bLines.push('</p>');
         blocks.push(bLines.join('\n'));
       }
     }
   } else if (miniSlots.length > 0) {
-    const miniWidth = builderState.bottomMiniWide ? 405 : 315;
+    const miniWidth = builderState.bottomMiniWide ? 411 : 315;
     const mLines = ['<p align="left">'];
     miniSlots.forEach((slot, idx) => {
       const m = buildMiniCardUrls(slot, miniWidth);
       const isRowEnd = (idx % 2 === 1) && (idx < miniSlots.length - 1);
-      mLines.push(`  <a href="${m.linkUrl}">`);
-      mLines.push(`    <img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" />`);
-      mLines.push(`  </a>${isRowEnd ? '<br/>' : ''}`);
+      mLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
     });
     mLines.push('</p>');
     blocks.push(mLines.join('\n'));
@@ -2902,9 +2913,7 @@ function generateReadmeCode() {
     pinSlots.forEach((slot, idx) => {
       const p = buildPinCardUrls(slot, idx);
       const isRowEnd = (idx % 2 === 1) && (idx < pinSlots.length - 1);
-      pLines.push(`  <a href="${p.linkUrl}">`);
-      pLines.push(`    <img src="${p.imgUrl}" alt="${escapeHtml(p.altText)}" />`);
-      pLines.push(`  </a>${isRowEnd ? '<br/>' : ''}`);
+      pLines.push(`  <a href="${p.linkUrl}"><img src="${p.imgUrl}" alt="${escapeHtml(p.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
     });
     pLines.push('</p>');
     blocks.push(pLines.join('\n'));
@@ -2987,7 +2996,7 @@ function updateBuilderPreviewAndCode() {
         </div>`);
 
       if (bottomMini.length > 0) {
-        const bWidth = builderState.bottomMiniWide ? 405 : 315;
+        const bWidth = builderState.bottomMiniWide ? 411 : 315;
         const bottomHtml = bottomMini.map(slot => {
           const m = buildMiniCardUrls(slot, bWidth);
           return `<div class="preview-svg-link" title="${escapeHtml(t('clickPreviewMsg') + m.linkUrl)}">${renderPrototypeMiniSvg(slot, bWidth)}</div>`;
@@ -2996,7 +3005,7 @@ function updateBuilderPreviewAndCode() {
       }
     }
   } else if (miniSlots.length > 0) {
-    const mWidth = builderState.bottomMiniWide ? 405 : 315;
+    const mWidth = builderState.bottomMiniWide ? 411 : 315;
     const allMiniHtml = miniSlots.map(slot => {
       const m = buildMiniCardUrls(slot, mWidth);
       return `<div class="preview-svg-link" title="${escapeHtml(t('clickPreviewMsg') + m.linkUrl)}">${renderPrototypeMiniSvg(slot, mWidth)}</div>`;
@@ -3018,9 +3027,13 @@ function updateBuilderPreviewAndCode() {
   document.getElementById('generatedCode').value = generateReadmeCode();
   const hasMultiLayout = (showMain && miniSlots.length > 0) || miniSlots.length > 1 || pinSlots.length > 1;
   const footerHint = document.getElementById('codeFooterHint');
-  footerHint.textContent = (builderState.codeFormat === 'markdown' && hasMultiLayout)
-    ? t('codeFooterMdCombo')
-    : t('codeFooterDefault');
+  if (builderState.codeFormat === 'url') {
+    footerHint.textContent = t('codeFooterUrl');
+  } else if (builderState.codeFormat === 'markdown' && hasMultiLayout) {
+    footerHint.textContent = t('codeFooterMdCombo');
+  } else {
+    footerHint.textContent = t('codeFooterDefault');
+  }
 }
 
 function setPreviewCanvas(canvas) {
