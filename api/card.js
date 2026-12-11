@@ -73,6 +73,66 @@ const ACCENT_PRESETS = {
   }
 };
 
+const LANGUAGE_COLORS = {
+  'C#': '#178600',
+  'C++': '#f34b7d',
+  'C': '#555555',
+  'Python': '#3572A5',
+  'JavaScript': '#f1e05a',
+  'TypeScript': '#3178c6',
+  'Kotlin': '#A97BFF',
+  'Java': '#b07219',
+  'Go': '#00ADD8',
+  'Rust': '#dea584',
+  'HTML': '#e34c26',
+  'CSS': '#663399',
+  'SCSS': '#c6538c',
+  'Vue': '#41b883',
+  'Svelte': '#ff3e00',
+  'Swift': '#F05138',
+  'Dart': '#00B4AB',
+  'PHP': '#4F5D95',
+  'Ruby': '#701516',
+  'Shell': '#89e051',
+  'PowerShell': '#012456',
+  'Batchfile': '#C1F12E',
+  'Lua': '#000080',
+  'Jupyter Notebook': '#DA5B0B',
+  'Dockerfile': '#384d54',
+  'Zig': '#ec915c',
+  'Elixir': '#6e4a7e',
+  'Haskell': '#5e5086',
+  'Scala': '#c22d40',
+  'R': '#198CE7',
+  'Objective-C': '#438eff',
+  'CMake': '#DA3434',
+  'Makefile': '#427819',
+  'Astro': '#ff5a03'
+};
+
+const ICON_CANDIDATES = [
+  'icon.png',
+  'logo.png',
+  'icon.svg',
+  'logo.svg',
+  'app.png',
+  'assets/icon.png',
+  'assets/logo.png',
+  'assets/icon.svg',
+  'assets/logo.svg',
+  'public/icon.png',
+  'public/logo.png',
+  'public/favicon.ico',
+  'resources/icon.png',
+  'images/icon.png',
+  'img/icon.png',
+  'icon.ico',
+  'app.ico',
+  'favicon.ico',
+  'assets/icon.ico',
+  'assets/app.ico'
+];
+
 const VALID_FIELDS = ['downloads', 'releases', 'top_repo', 'latest', 'popular'];
 
 const Y_LAYOUTS = {
@@ -102,8 +162,13 @@ const I18N = {
     miniTopRank: 'TOP #{rank} REPO',
     miniRepo: 'REPOSITORY',
     miniEmpty: 'No repository at rank #{rank}',
+    pinPublic: 'Public',
+    pinFork: 'Fork',
+    pinNoDesc: 'No description provided.',
+    pinDownloadsWord: 'downloads',
     errorTitle: 'Unable to load release stats',
     missingUser: 'Missing required "user" query parameter.',
+    missingRepoForPin: 'Specify "repo" (or "pick=top1") for pin view.',
     notFoundUser: 'GitHub user "{user}" was not found.',
     notFoundRepo: 'Repository "{user}/{repo}" was not found.',
     rateLimit: 'GitHub API rate limit exceeded. Configure GITHUB_TOKEN or try later.',
@@ -126,8 +191,13 @@ const I18N = {
     miniTopRank: 'ТОП #{rank} РЕПО',
     miniRepo: 'РЕПОЗИТОРИЙ',
     miniEmpty: 'Нет репозитория на позиции #{rank}',
+    pinPublic: 'Public',
+    pinFork: 'Fork',
+    pinNoDesc: 'Описание отсутствует.',
+    pinDownloadsWord: 'скач.',
     errorTitle: 'Не удалось загрузить статистику',
     missingUser: 'Не указан обязательный параметр "user".',
+    missingRepoForPin: 'Укажите "repo" (или "pick=top1") для пин-карточки.',
     notFoundUser: 'Пользователь GitHub "{user}" не найден.',
     notFoundRepo: 'Репозиторий "{user}/{repo}" не найден.',
     rateLimit: 'Превышен лимит GitHub API. Добавьте GITHUB_TOKEN или повторите позже.',
@@ -148,6 +218,44 @@ function truncate(text, maxLen) {
   const str = String(text == null ? '' : text);
   if (str.length <= maxLen) return str;
   return str.slice(0, Math.max(1, maxLen - 1)) + '…';
+}
+
+function wrapTextLines(text, maxChars, maxLines) {
+  const clean = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+
+  const words = clean.split(' ');
+  const lines = [];
+  let current = '';
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    if (!current) {
+      current = word.length > maxChars ? truncate(word, maxChars) : word;
+      continue;
+    }
+
+    if (current.length + 1 + word.length <= maxChars) {
+      current += ' ' + word;
+    } else {
+      lines.push(current);
+      if (lines.length >= maxLines) {
+        lines[lines.length - 1] = truncate(lines[lines.length - 1], maxChars - 1) + (lines[lines.length - 1].endsWith('…') ? '' : '…');
+        return lines;
+      }
+      current = word.length > maxChars ? truncate(word, maxChars) : word;
+    }
+  }
+
+  if (current) {
+    if (lines.length < maxLines) {
+      lines.push(current);
+    } else {
+      lines[lines.length - 1] = truncate(lines[lines.length - 1], maxChars - 1) + '…';
+    }
+  }
+
+  return lines;
 }
 
 function formatCompact(num) {
@@ -228,6 +336,13 @@ function parseRadius(raw) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return 8;
   return Math.max(0, Math.min(24, Math.round(n)));
+}
+
+function parseWidth(raw, defaultWidth, minW, maxW) {
+  if (raw == null || raw === '') return defaultWidth;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return defaultWidth;
+  return Math.max(minW, Math.min(maxW, Math.round(n)));
 }
 
 function resolveTheme(query) {
@@ -370,10 +485,14 @@ async function fetchJson(url) {
   return { ok: res.ok, status: res.status, data };
 }
 
-async function fetchRepoReleases(user, repo) {
+async function fetchRepoDetails(user, repo) {
+  const url = `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`;
+  return fetchJson(url);
+}
+
+async function fetchRepoReleases(user, repo, maxPages = 5) {
   const releases = [];
   let page = 1;
-  const maxPages = 5;
 
   while (page <= maxPages) {
     const url = `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/releases?per_page=100&page=${page}`;
@@ -438,6 +557,102 @@ async function fetchAllUserReleases(user) {
   }
 
   return { error: null, releases: allReleases };
+}
+
+function guessMimeFromUrl(url, contentType) {
+  const ct = String(contentType || '').toLowerCase().split(';')[0].trim();
+  if (ct.startsWith('image/')) return ct;
+  const cleanUrl = String(url || '').toLowerCase().split('?')[0];
+  if (cleanUrl.endsWith('.svg')) return 'image/svg+xml';
+  if (cleanUrl.endsWith('.png')) return 'image/png';
+  if (cleanUrl.endsWith('.jpg') || cleanUrl.endsWith('.jpeg')) return 'image/jpeg';
+  if (cleanUrl.endsWith('.webp')) return 'image/webp';
+  if (cleanUrl.endsWith('.gif')) return 'image/gif';
+  if (cleanUrl.endsWith('.ico')) return 'image/x-icon';
+  return '';
+}
+
+function isSafeHttpsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1') return false;
+    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function fetchImageDataUri(url, timeoutMs = 2000) {
+  if (!isSafeHttpsUrl(url)) return null;
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'User-Agent': 'ReleasesStats-SVG-Card/1.0' }
+    });
+    if (!res.ok) return null;
+    const mime = guessMimeFromUrl(url, res.headers.get('content-type'));
+    if (!mime) return null;
+    const arr = await res.arrayBuffer();
+    if (!arr || arr.byteLength === 0 || arr.byteLength > 180 * 1024) {
+      return null;
+    }
+    const b64 = Buffer.from(arr).toString('base64');
+    return `data:${mime};base64,${b64}`;
+  } catch (e) {
+    return null;
+  }
+}
+
+function buildRawRepoFileUrl(user, repo, branch, filePath) {
+  const cleanPath = String(filePath || '').replace(/^\/+/, '');
+  const encodedPath = cleanPath
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  const ref = encodeURIComponent(branch || 'HEAD');
+  return `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${ref}/${encodedPath}`;
+}
+
+async function resolveRepoIcon({ user, repo, defaultBranch, repoIconMode, iconPath, iconUrl }) {
+  if (iconUrl && String(iconUrl).trim()) {
+    return fetchImageDataUri(String(iconUrl).trim(), 2200);
+  }
+
+  if (iconPath && String(iconPath).trim()) {
+    const rawUrl = buildRawRepoFileUrl(user, repo, defaultBranch || 'HEAD', String(iconPath).trim());
+    return fetchImageDataUri(rawUrl, 2200);
+  }
+
+  if (repoIconMode === 'auto' || repoIconMode === '1' || repoIconMode === 'true') {
+    const branch = defaultBranch || 'HEAD';
+    const probes = ICON_CANDIDATES.map((candidate) =>
+      fetchImageDataUri(buildRawRepoFileUrl(user, repo, branch, candidate), 1400)
+    );
+    const results = await Promise.all(probes);
+    for (const uri of results) {
+      if (uri) return uri;
+    }
+
+    // Fallback: inspect repository file tree once to locate nested icon/logo assets
+    const treeRes = await fetchJson(
+      `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+    );
+    if (treeRes.ok && treeRes.data && Array.isArray(treeRes.data.tree)) {
+      const match = treeRes.data.tree.find((item) =>
+        item.type === 'blob' &&
+        /(^|\/)(icon|appicon|logo|favicon|app)[^/]*\.(png|svg|ico|webp)$/i.test(item.path)
+      );
+      if (match) {
+        return fetchImageDataUri(buildRawRepoFileUrl(user, repo, branch, match.path), 1800);
+      }
+    }
+  }
+
+  return null;
 }
 
 function computeStats(entries) {
@@ -532,6 +747,7 @@ const ICONS = {
   download: 'M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z',
   tag: 'M1 7.775V2.75C1 1.784 1.784 1 2.75 1h5.025c.464 0 .91.184 1.238.513l6.25 6.25a1.75 1.75 0 0 1 0 2.474l-5.026 5.026a1.75 1.75 0 0 1-2.474 0l-6.25-6.25A1.752 1.752 0 0 1 1 7.775Zm1.5 0c0 .066.026.13.073.177l6.25 6.25a.25.25 0 0 0 .354 0l5.025-5.025a.25.25 0 0 0 0-.354l-6.25-6.25a.25.25 0 0 0-.177-.073H2.75a.25.25 0 0 0-.25.25ZM6 5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z',
   repo: 'M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z',
+  fork: 'M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0Z',
   clock: 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm7-3.25v2.992l2.028.812a.75.75 0 0 1-.557 1.392l-2.5-1A.751.751 0 0 1 7 8.25v-3.5a.75.75 0 0 1 1.5 0Z',
   star: 'M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z',
   arrowUpRight: 'M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'
@@ -628,13 +844,24 @@ function resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, cust
   };
 }
 
-function renderMiniCardSvg({ data, theme, radius, showIcons, showArrow }) {
+function renderMiniCardSvg({ data, theme, radius, showIcons, showArrow, width, customIconUri }) {
+  const cardW = width || 315;
   const titleColor = data.empty ? theme.muted : theme.title;
   const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
-  const kickerX = showIcons ? 34 : 16;
-  const rightX = showArrow ? 279 : 299;
+  const hasCustomIcon = Boolean(showIcons && customIconUri);
+  const kickerX = showIcons ? (hasCustomIcon ? 42 : 34) : 16;
+  const titleX = hasCustomIcon ? 42 : 16;
+  const rightX = showArrow ? cardW - 36 : cardW - 16;
+  const titleMaxLen = Math.max(14, Math.floor((cardW - (hasCustomIcon ? 150 : 124)) / 8));
 
-  return `<svg width="315" height="61" viewBox="0 0 315 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
+  const iconMarkup = !showIcons
+    ? ''
+    : hasCustomIcon
+      ? `<defs><clipPath id="miniIconClip"><rect x="16" y="13" width="20" height="20" rx="4" /></clipPath></defs>
+         <image x="16" y="13" width="20" height="20" href="${escapeXml(customIconUri)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#miniIconClip)" />`
+      : `<svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}"><path d="${data.icon}" /></svg>`;
+
+  return `<svg width="${cardW}" height="61" viewBox="0 0 ${cardW} 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
   <style>
     .mini-kicker {
       font: 700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -656,17 +883,161 @@ function renderMiniCardSvg({ data, theme, radius, showIcons, showArrow }) {
       font-variant-numeric: tabular-nums;
     }
   </style>
-  <rect x="0.5" y="0.5" width="314" height="60" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
-  ${showIcons ? `<svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
-    <path d="${data.icon}" />
-  </svg>` : ''}
+  <rect x="0.5" y="0.5" width="${cardW - 1}" height="60" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  ${iconMarkup}
   <text x="${kickerX}" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
-  <text x="16" y="45" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
+  <text x="${titleX}" y="45" class="mini-title">${escapeXml(truncate(data.repoName, titleMaxLen))}</text>
   <text x="${rightX}" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
   <text x="${rightX}" y="44" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
-  ${showArrow ? `<svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
+  ${showArrow ? `<svg x="${cardW - 27}" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
     <path d="${ICONS.arrowUpRight}" />
   </svg>` : ''}
+</svg>`;
+}
+
+function renderPinCardSvg({
+  repoName,
+  description,
+  language,
+  stars,
+  forks,
+  isFork,
+  downloads,
+  latestTag,
+  customTitle,
+  customBadge,
+  customIconUri,
+  theme,
+  labels,
+  langKey,
+  radius,
+  width,
+  showIcons,
+  showDesc,
+  showLang,
+  showStars,
+  showForks,
+  showDownloads,
+  showBadge,
+  numFormat
+}) {
+  const cardW = width || 405;
+  const cardH = showDesc ? 126 : 90;
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+  const displayName = customTitle || repoName;
+
+  const badgeText = customBadge
+    ? truncate(customBadge, 14)
+    : latestTag
+      ? truncate(latestTag, 14)
+      : isFork
+        ? labels.pinFork
+        : labels.pinPublic;
+
+  const badgeWidth = showBadge ? Math.max(46, badgeText.length * 6.8 + 16) : 0;
+  const badgeX = cardW - 18 - badgeWidth;
+  const titleX = showIcons ? (customIconUri ? 44 : 40) : 18;
+  const maxTitleChars = Math.max(14, Math.floor(((showBadge ? badgeX - 10 : cardW - 18) - titleX) / 7.8));
+
+  const iconMarkup = !showIcons
+    ? ''
+    : customIconUri
+      ? `<defs><clipPath id="pinIconClip"><rect x="18" y="15" width="19" height="19" rx="4" /></clipPath></defs>
+         <image x="18" y="15" width="19" height="19" href="${escapeXml(customIconUri)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#pinIconClip)" />`
+      : `<svg x="18" y="16" width="16" height="16" viewBox="0 0 16 16" fill="${theme.icon}">
+           <path d="${isFork ? ICONS.fork : ICONS.repo}" />
+         </svg>`;
+
+  const badgeMarkup = showBadge
+    ? `<rect x="${badgeX}" y="15" width="${badgeWidth}" height="20" rx="10" fill="none" stroke="${theme.border === 'none' ? theme.muted : theme.border}" />
+       <text x="${badgeX + badgeWidth / 2}" y="28.5" text-anchor="middle" class="pin-badge">${escapeXml(badgeText)}</text>`
+    : '';
+
+  const descMaxChars = Math.max(32, Math.floor((cardW - 36) / 6.7));
+  const descLines = showDesc
+    ? wrapTextLines(description || labels.pinNoDesc, descMaxChars, 2)
+    : [];
+  const isMutedDesc = !description;
+  const descMarkup = descLines
+    .map((line, i) => `<text x="18" y="${52 + i * 18}" class="${isMutedDesc ? 'pin-desc-muted' : 'pin-desc'}">${escapeXml(line)}</text>`)
+    .join('');
+
+  const footerY = showDesc ? 105 : 69;
+  let cursorX = 18;
+  const footerParts = [];
+
+  if (showLang && language) {
+    const langColor = LANGUAGE_COLORS[language] || theme.icon;
+    footerParts.push(
+      `<circle cx="${cursorX + 5}" cy="${footerY - 4}" r="5" fill="${langColor}" />`,
+      `<text x="${cursorX + 15}" y="${footerY}" class="pin-meta">${escapeXml(truncate(language, 16))}</text>`
+    );
+    cursorX += 15 + Math.min(16, language.length) * 6.8 + 14;
+  }
+
+  if (showStars) {
+    const starsStr = formatStatNumber(stars, numFormat, langKey);
+    footerParts.push(
+      `<svg x="${cursorX}" y="${footerY - 11.5}" width="13" height="13" viewBox="0 0 16 16" fill="${theme.muted}"><path d="${ICONS.star}" /></svg>`,
+      `<text x="${cursorX + 17}" y="${footerY}" class="pin-meta">${escapeXml(starsStr)}</text>`
+    );
+    cursorX += 17 + starsStr.length * 6.8 + 14;
+  }
+
+  if (showForks && forks > 0) {
+    const forksStr = formatStatNumber(forks, numFormat, langKey);
+    footerParts.push(
+      `<svg x="${cursorX}" y="${footerY - 11.5}" width="13" height="13" viewBox="0 0 16 16" fill="${theme.muted}"><path d="${ICONS.fork}" /></svg>`,
+      `<text x="${cursorX + 17}" y="${footerY}" class="pin-meta">${escapeXml(forksStr)}</text>`
+    );
+  }
+
+  if (showDownloads) {
+    const dlStr = formatStatNumber(downloads, numFormat, langKey);
+    const dlText = `${dlStr} ${labels.pinDownloadsWord}`;
+    const textWidth = dlText.length * 6.3;
+    const dlIconX = cardW - 18 - textWidth - 16;
+    footerParts.push(
+      `<svg x="${dlIconX}" y="${footerY - 11}" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}"><path d="${ICONS.download}" /></svg>`,
+      `<text x="${cardW - 18}" y="${footerY}" text-anchor="end" class="pin-dl">${escapeXml(dlText)}</text>`
+    );
+  }
+
+  return `<svg width="${cardW}" height="${cardH}" viewBox="0 0 ${cardW} ${cardH}" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(displayName)}">
+  <style>
+    .pin-title {
+      font: 700 14.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.title};
+    }
+    .pin-badge {
+      font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.muted};
+    }
+    .pin-desc {
+      font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.text};
+    }
+    .pin-desc-muted {
+      font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.muted};
+    }
+    .pin-meta {
+      font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.muted};
+      font-variant-numeric: tabular-nums;
+    }
+    .pin-dl {
+      font: 700 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.textStrong};
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+  <rect x="0.5" y="0.5" width="${cardW - 1}" height="${cardH - 1}" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  ${iconMarkup}
+  <text x="${titleX}" y="29" class="pin-title">${escapeXml(truncate(displayName, maxTitleChars))}</text>
+  ${badgeMarkup}
+  ${descMarkup}
+  ${footerParts.join('\n  ')}
 </svg>`;
 }
 
@@ -896,11 +1267,108 @@ function sendError(res, theme, labels, message, radius) {
   return res.status(200).send(svg);
 }
 
+async function handlePinView({ req, res, query, user, repo, pick, theme, labels, langKey, radius, showIcons, numFormat, isRedirect }) {
+  let targetRepo = repo;
+
+  if (!targetRepo) {
+    if (query.pick) {
+      const allRes = await fetchAllUserReleases(user);
+      if (allRes.error) {
+        if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
+        const { status, data } = allRes.error;
+        if (status === 404) return sendError(res, theme, labels, labels.notFoundUser.replace('{user}', user), radius);
+        if (status === 403 || status === 429) return sendError(res, theme, labels, labels.rateLimit, radius);
+        return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', data?.message || 'Unknown error'), radius);
+      }
+      const stats = computeStats(allRes.releases);
+      const picked = resolvePick({ user, repo: '', pick, stats, labels, langKey, numFormat });
+      if (picked.empty) {
+        if (isRedirect) return res.redirect(302, picked.url);
+        return sendError(res, theme, labels, picked.repoName, radius);
+      }
+      targetRepo = picked.repoName;
+    } else {
+      if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}?tab=repositories`);
+      return sendError(res, theme, labels, labels.missingRepoForPin, radius);
+    }
+  }
+
+  if (isRedirect) {
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+    return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}/${encodeURIComponent(targetRepo)}`);
+  }
+
+  const showDownloads = !isFalseFlag(query.show_downloads);
+  const [repoRes, relRes] = await Promise.all([
+    fetchRepoDetails(user, targetRepo),
+    showDownloads ? fetchRepoReleases(user, targetRepo, 3) : Promise.resolve({ error: null, releases: [] })
+  ]);
+
+  if (!repoRes.ok || !repoRes.data) {
+    const status = repoRes.status;
+    if (status === 404) {
+      return sendError(res, theme, labels, labels.notFoundRepo.replace('{user}', user).replace('{repo}', targetRepo), radius);
+    }
+    if (status === 403 || status === 429) {
+      return sendError(res, theme, labels, labels.rateLimit, radius);
+    }
+    const apiMsg = repoRes.data && repoRes.data.message ? repoRes.data.message : 'Unknown error';
+    return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg), radius);
+  }
+
+  const repoData = repoRes.data;
+  const relStats = computeStats(relRes.releases || []);
+
+  const customIconUri = showIcons
+    ? await resolveRepoIcon({
+      user,
+      repo: targetRepo,
+      defaultBranch: repoData.default_branch,
+      repoIconMode: String(query.repo_icon || '').toLowerCase(),
+      iconPath: query.icon_path,
+      iconUrl: query.icon_url
+    })
+    : null;
+
+  const pinWidth = parseWidth(query.w || query.width, 405, 280, 600);
+  const svg = renderPinCardSvg({
+    repoName: repoData.name || targetRepo,
+    description: query.desc !== undefined ? String(query.desc).trim() : (repoData.description || ''),
+    language: repoData.language || '',
+    stars: Number(repoData.stargazers_count || 0),
+    forks: Number(repoData.forks_count || 0),
+    isFork: Boolean(repoData.fork),
+    downloads: relStats.totalDownloads,
+    latestTag: relStats.totalReleases > 0 ? relStats.latestRelease.tag : '',
+    customTitle: query.title ? String(query.title).trim() : '',
+    customBadge: query.badge ? String(query.badge).trim() : '',
+    customIconUri,
+    theme,
+    labels,
+    langKey,
+    radius,
+    width: pinWidth,
+    showIcons,
+    showDesc: !isFalseFlag(query.show_desc),
+    showLang: !isFalseFlag(query.show_lang),
+    showStars: !isFalseFlag(query.show_stars),
+    showForks: !isFalseFlag(query.show_forks),
+    showDownloads,
+    showBadge: !isFalseFlag(query.show_badge),
+    numFormat
+  });
+
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+  return res.status(200).send(svg);
+}
+
 module.exports = async function handler(req, res) {
   const query = req.query || {};
   const user = String(query.user || '').trim();
   const repo = String(query.repo || '').trim();
-  const view = String(query.view || 'card').toLowerCase() === 'mini' ? 'mini' : 'card';
+  const rawView = String(query.view || 'card').toLowerCase();
+  const view = rawView === 'mini' ? 'mini' : rawView === 'pin' ? 'pin' : 'card';
   const pick = String(query.pick || 'top1').toLowerCase();
   const isRedirect = isTrueFlag(query.go);
   const langKey = String(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
@@ -922,6 +1390,24 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    if (view === 'pin') {
+      return await handlePinView({
+        req,
+        res,
+        query,
+        user,
+        repo,
+        pick,
+        theme,
+        labels,
+        langKey,
+        radius,
+        showIcons,
+        numFormat,
+        isRedirect
+      });
+    }
+
     const isRepoMode = Boolean(repo);
     const result = isRepoMode
       ? await fetchRepoReleases(user, repo)
@@ -961,7 +1447,30 @@ module.exports = async function handler(req, res) {
 
     if (view === 'mini') {
       const picked = resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, customKicker });
-      const svg = renderMiniCardSvg({ data: picked, theme, radius, showIcons, showArrow });
+      const miniWidth = parseWidth(query.w || query.width, 315, 250, 500);
+      let customIconUri = null;
+      if (showIcons && !picked.empty && picked.repoName && picked.repoName !== '—') {
+        const iconMode = String(query.repo_icon || '').toLowerCase();
+        if (iconMode === 'auto' || iconMode === '1' || iconMode === 'true' || query.icon_path || query.icon_url) {
+          customIconUri = await resolveRepoIcon({
+            user,
+            repo: picked.repoName,
+            defaultBranch: 'HEAD',
+            repoIconMode: iconMode,
+            iconPath: query.icon_path,
+            iconUrl: query.icon_url
+          });
+        }
+      }
+      const svg = renderMiniCardSvg({
+        data: picked,
+        theme,
+        radius,
+        showIcons,
+        showArrow,
+        width: miniWidth,
+        customIconUri
+      });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
       return res.status(200).send(svg);
