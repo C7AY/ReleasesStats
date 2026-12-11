@@ -4,8 +4,61 @@ const net = require('net');
 const API_BASE = 'https://api.github.com';
 const WEB_BASE = 'https://github.com';
 const MAX_ICON_BYTES = 180 * 1024;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 120;
+const SUCCESS_CACHE_CONTROL = 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400';
 const GITHUB_USER_RE = /^[a-zA-Z0-9-]{1,39}$/;
 const GITHUB_REPO_RE = /^[a-zA-Z0-9._-]{1,100}$/;
+
+const responseCache = new Map();
+const inFlightCache = new Map();
+
+function getCachedValue(key) {
+  const entry = responseCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    responseCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function setCachedValue(key, value, ttlMs = CACHE_TTL_MS) {
+  if (responseCache.size >= MAX_CACHE_ENTRIES && !responseCache.has(key)) {
+    const oldestKey = responseCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      responseCache.delete(oldestKey);
+    }
+  }
+  responseCache.set(key, {
+    value,
+    expiresAt: Date.now() + ttlMs
+  });
+}
+
+function cachedDedupe(key, ttlMs, loader, shouldCache = (val) => val != null) {
+  const cached = getCachedValue(key);
+  if (cached !== undefined) {
+    return Promise.resolve(cached);
+  }
+  const existing = inFlightCache.get(key);
+  if (existing) {
+    return existing;
+  }
+  const promise = Promise.resolve()
+    .then(loader)
+    .then((result) => {
+      if (shouldCache(result)) {
+        setCachedValue(key, result, ttlMs);
+      }
+      return result;
+    })
+    .finally(() => {
+      inFlightCache.delete(key);
+    });
+  inFlightCache.set(key, promise);
+  return promise;
+}
 
 const THEMES = {
   dark: {
@@ -478,8 +531,9 @@ function getHeaders() {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'ReleasesStats-SVG-Card/1.0'
   };
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const rawToken = String(process.env.GITHUB_TOKEN || '').trim().replace(/^["']|["']$/g, '').trim();
+  if (rawToken) {
+    headers.Authorization = `Bearer ${rawToken}`;
   }
   return headers;
 }
@@ -512,77 +566,98 @@ async function fetchJson(url) {
 }
 
 async function fetchRepoDetails(user, repo) {
-  const url = `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`;
-  return fetchJson(url);
+  const cacheKey = `repo-details:${user.toLowerCase()}/${repo.toLowerCase()}`;
+  return cachedDedupe(
+    cacheKey,
+    CACHE_TTL_MS,
+    () => fetchJson(`${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}`),
+    (res) => Boolean(res && res.ok && res.data)
+  );
 }
 
 async function fetchRepoReleases(user, repo, maxPages = 5) {
-  const releases = [];
-  let page = 1;
+  const cacheKey = `repo-releases:${user.toLowerCase()}/${repo.toLowerCase()}:${maxPages}`;
+  return cachedDedupe(
+    cacheKey,
+    CACHE_TTL_MS,
+    async () => {
+      const releases = [];
+      let page = 1;
 
-  while (page <= maxPages) {
-    const url = `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/releases?per_page=100&page=${page}`;
-    const result = await fetchJson(url);
+      while (page <= maxPages) {
+        const url = `${API_BASE}/repos/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/releases?per_page=100&page=${page}`;
+        const result = await fetchJson(url);
 
-    if (!result.ok) {
-      return { error: result, releases: [] };
-    }
+        if (!result.ok) {
+          return { error: result, releases: [] };
+        }
 
-    if (!Array.isArray(result.data) || result.data.length === 0) {
-      break;
-    }
+        if (!Array.isArray(result.data) || result.data.length === 0) {
+          break;
+        }
 
-    for (const rel of result.data) {
-      if (!rel.draft) {
-        releases.push({ repo, release: rel });
+        for (const rel of result.data) {
+          if (!rel.draft) {
+            releases.push({ repo, release: rel });
+          }
+        }
+
+        if (result.data.length < 100) {
+          break;
+        }
+        page++;
       }
-    }
 
-    if (result.data.length < 100) {
-      break;
-    }
-    page++;
-  }
-
-  return { error: null, releases };
+      return { error: null, releases };
+    },
+    (res) => Boolean(res && !res.error)
+  );
 }
 
 async function fetchAllUserReleases(user) {
-  const reposUrl = `${API_BASE}/users/${encodeURIComponent(user)}/repos?per_page=100&sort=updated`;
-  const reposRes = await fetchJson(reposUrl);
+  const cacheKey = `all-releases:${user.toLowerCase()}`;
+  return cachedDedupe(
+    cacheKey,
+    CACHE_TTL_MS,
+    async () => {
+      const reposUrl = `${API_BASE}/users/${encodeURIComponent(user)}/repos?per_page=100&sort=updated`;
+      const reposRes = await fetchJson(reposUrl);
 
-  if (!reposRes.ok) {
-    return { error: reposRes, releases: [] };
-  }
+      if (!reposRes.ok) {
+        return { error: reposRes, releases: [] };
+      }
 
-  if (!Array.isArray(reposRes.data) || reposRes.data.length === 0) {
-    return { error: null, releases: [] };
-  }
+      if (!Array.isArray(reposRes.data) || reposRes.data.length === 0) {
+        return { error: null, releases: [] };
+      }
 
-  const repos = reposRes.data.filter((r) => !r.fork || r.stargazers_count > 0);
-  const allReleases = [];
-  const batchSize = 8;
+      const repos = reposRes.data.filter((r) => !r.fork || r.stargazers_count > 0);
+      const allReleases = [];
+      const batchSize = 8;
 
-  for (let i = 0; i < repos.length; i += batchSize) {
-    const batch = repos.slice(i, i + batchSize);
-    const results = await Promise.all(
-      batch.map((r) => fetchRepoReleases(user, r.name, 3))
-    );
+      for (let i = 0; i < repos.length; i += batchSize) {
+        const batch = repos.slice(i, i + batchSize);
+        const results = await Promise.all(
+          batch.map((r) => fetchRepoReleases(user, r.name, 3))
+        );
 
-    for (const item of results) {
-      if (item.error) {
-        if (item.error.status === 403 || item.error.status === 429) {
-          return { error: item.error, releases: [] };
+        for (const item of results) {
+          if (item.error) {
+            if (item.error.status === 403 || item.error.status === 429) {
+              return { error: item.error, releases: [] };
+            }
+            continue;
+          }
+          for (const entry of item.releases) {
+            allReleases.push(entry);
+          }
         }
-        continue;
       }
-      for (const entry of item.releases) {
-        allReleases.push(entry);
-      }
-    }
-  }
 
-  return { error: null, releases: allReleases };
+      return { error: null, releases: allReleases };
+    },
+    (res) => Boolean(res && !res.error)
+  );
 }
 
 function guessMimeFromUrl(url, contentType) {
@@ -739,7 +814,7 @@ function buildRawRepoFileUrl(user, repo, branch, filePath) {
   return `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${ref}/${encodedPath}`;
 }
 
-async function resolveRepoIcon({ user, repo, defaultBranch, repoIconMode, iconPath, iconUrl }) {
+async function resolveRepoIconUncached({ user, repo, defaultBranch, repoIconMode, iconPath, iconUrl }) {
   if (iconUrl && String(iconUrl).trim()) {
     return fetchImageDataUri(String(iconUrl).trim(), 2200);
   }
@@ -780,6 +855,11 @@ async function resolveRepoIcon({ user, repo, defaultBranch, repoIconMode, iconPa
   }
 
   return null;
+}
+
+async function resolveRepoIcon(opts) {
+  const key = `icon:${String(opts.user || '').toLowerCase()}/${String(opts.repo || '').toLowerCase()}:${opts.defaultBranch || 'HEAD'}:${opts.repoIconMode || ''}:${opts.iconPath || ''}:${opts.iconUrl || ''}`;
+  return cachedDedupe(key, CACHE_TTL_MS, () => resolveRepoIconUncached(opts), () => true);
 }
 
 function computeStats(entries) {
@@ -1355,11 +1435,61 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels, langKey, field
 </svg>`;
 }
 
-function renderErrorSvg({ title, message, theme, radius }) {
+function renderErrorSvg({ title, message, theme, radius, view = 'card', width }) {
   const safeMsg = String(message || '');
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+
+  if (view === 'mini') {
+    const cardW = parseWidth(width, 315, 250, 500);
+    const maxChars = Math.max(24, Math.floor((cardW - 28) / 6.3));
+    return `<svg width="${cardW}" height="61" viewBox="0 0 ${cardW} 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+  <style>
+    .err-title {
+      font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.error};
+    }
+    .err-msg {
+      font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.text};
+    }
+  </style>
+  <rect x="0.5" y="0.5" width="${cardW - 1}" height="60" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  <svg x="14" y="12" width="14" height="14" viewBox="0 0 16 16" fill="${theme.error}">
+    <path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />
+  </svg>
+  <text x="34" y="23" class="err-title">${escapeXml(truncate(title, maxChars))}</text>
+  <text x="14" y="44" class="err-msg">${escapeXml(truncate(safeMsg, maxChars))}</text>
+</svg>`;
+  }
+
+  if (view === 'pin') {
+    const cardW = parseWidth(width, 411, 280, 600);
+    const maxChars = Math.max(28, Math.floor((cardW - 36) / 6.8));
+    const line1 = safeMsg.slice(0, maxChars);
+    const line2 = safeMsg.slice(maxChars, maxChars * 2);
+    return `<svg width="${cardW}" height="126" viewBox="0 0 ${cardW} 126" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+  <style>
+    .err-title {
+      font: 700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.error};
+    }
+    .err-msg {
+      font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.text};
+    }
+  </style>
+  <rect x="0.5" y="0.5" width="${cardW - 1}" height="125" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  <svg x="18" y="20" width="16" height="16" viewBox="0 0 16 16" fill="${theme.error}">
+    <path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />
+  </svg>
+  <text x="41" y="33" class="err-title">${escapeXml(truncate(title, maxChars))}</text>
+  <text x="18" y="66" class="err-msg">${escapeXml(line1)}</text>
+  ${line2 ? `<text x="18" y="86" class="err-msg">${escapeXml(truncate(line2, maxChars))}</text>` : ''}
+</svg>`;
+  }
+
   const line1 = safeMsg.slice(0, 56);
   const line2 = safeMsg.slice(56, 112);
-  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
 
   return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
   <style>
@@ -1390,18 +1520,21 @@ function sendSvg(res, svg, cacheControl) {
   return res.status(200).send(svg);
 }
 
-function sendError(res, theme, labels, message, radius) {
+function sendError(res, theme, labels, message, radius, view = 'card', width) {
   const svg = renderErrorSvg({
     title: labels.errorTitle,
     message,
     theme,
-    radius
+    radius,
+    view,
+    width
   });
   return sendSvg(res, svg, 'no-cache, no-store, must-revalidate');
 }
 
 async function handlePinView({ req, res, query, user, repo, pick, theme, labels, langKey, radius, showIcons, numFormat, isRedirect }) {
   let targetRepo = repo;
+  const pinWidth = parseWidth(query.w || query.width, 411, 280, 600);
 
   if (!targetRepo) {
     if (query.pick) {
@@ -1409,20 +1542,20 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
       if (allRes.error) {
         if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
         const { status, data } = allRes.error;
-        if (status === 404) return sendError(res, theme, labels, labels.notFoundUser.replace('{user}', user), radius);
-        if (status === 403 || status === 429) return sendError(res, theme, labels, labels.rateLimit, radius);
-        return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', data?.message || 'Unknown error'), radius);
+        if (status === 404) return sendError(res, theme, labels, labels.notFoundUser.replace('{user}', user), radius, 'pin', pinWidth);
+        if (status === 403 || status === 429) return sendError(res, theme, labels, labels.rateLimit, radius, 'pin', pinWidth);
+        return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', data?.message || 'Unknown error'), radius, 'pin', pinWidth);
       }
       const stats = computeStats(allRes.releases);
       const picked = resolvePick({ user, repo: '', pick, stats, labels, langKey, numFormat });
       if (picked.empty) {
         if (isRedirect) return res.redirect(302, picked.url);
-        return sendError(res, theme, labels, picked.repoName, radius);
+        return sendError(res, theme, labels, picked.repoName, radius, 'pin', pinWidth);
       }
       targetRepo = picked.repoName;
     } else {
       if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}?tab=repositories`);
-      return sendError(res, theme, labels, labels.missingRepoForPin, radius);
+      return sendError(res, theme, labels, labels.missingRepoForPin, radius, 'pin', pinWidth);
     }
   }
 
@@ -1440,13 +1573,13 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
   if (!repoRes.ok || !repoRes.data) {
     const status = repoRes.status;
     if (status === 404) {
-      return sendError(res, theme, labels, labels.notFoundRepo.replace('{user}', user).replace('{repo}', targetRepo), radius);
+      return sendError(res, theme, labels, labels.notFoundRepo.replace('{user}', user).replace('{repo}', targetRepo), radius, 'pin', pinWidth);
     }
     if (status === 403 || status === 429) {
-      return sendError(res, theme, labels, labels.rateLimit, radius);
+      return sendError(res, theme, labels, labels.rateLimit, radius, 'pin', pinWidth);
     }
     const apiMsg = repoRes.data && repoRes.data.message ? repoRes.data.message : 'Unknown error';
-    return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg), radius);
+    return sendError(res, theme, labels, labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg), radius, 'pin', pinWidth);
   }
 
   const repoData = repoRes.data;
@@ -1463,7 +1596,6 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
     })
     : null;
 
-  const pinWidth = parseWidth(query.w || query.width, 411, 280, 600);
   const svg = renderPinCardSvg({
     repoName: repoData.name || targetRepo,
     description: query.desc !== undefined ? String(query.desc).trim() : (repoData.description || ''),
@@ -1491,7 +1623,7 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
     numFormat
   });
 
-  return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
+  return sendSvg(res, svg, SUCCESS_CACHE_CONTROL);
 }
 
 module.exports = async function handler(req, res) {
@@ -1514,18 +1646,19 @@ module.exports = async function handler(req, res) {
 
   const theme = resolveTheme(query);
   const labels = I18N[langKey];
+  const requestedWidth = query.w || query.width;
 
   if (!user) {
     if (isRedirect) return res.redirect(302, WEB_BASE);
-    return sendError(res, theme, labels, labels.missingUser, radius);
+    return sendError(res, theme, labels, labels.missingUser, radius, view, requestedWidth);
   }
   if (!isValidGithubUser(user)) {
     if (isRedirect) return res.redirect(302, WEB_BASE);
-    return sendError(res, theme, labels, labels.invalidUser, radius);
+    return sendError(res, theme, labels, labels.invalidUser, radius, view, requestedWidth);
   }
   if (repo && !isValidGithubRepo(repo)) {
     if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
-    return sendError(res, theme, labels, labels.invalidRepo, radius);
+    return sendError(res, theme, labels, labels.invalidRepo, radius, view, requestedWidth);
   }
 
   try {
@@ -1561,10 +1694,10 @@ module.exports = async function handler(req, res) {
         const msg = isRepoMode
           ? labels.notFoundRepo.replace('{user}', user).replace('{repo}', repo)
           : labels.notFoundUser.replace('{user}', user);
-        return sendError(res, theme, labels, msg, radius);
+        return sendError(res, theme, labels, msg, radius, view, requestedWidth);
       }
       if (status === 403 || status === 429) {
-        return sendError(res, theme, labels, labels.rateLimit, radius);
+        return sendError(res, theme, labels, labels.rateLimit, radius, view, requestedWidth);
       }
       const apiMsg = data && data.message ? data.message : 'Unknown error';
       return sendError(
@@ -1572,7 +1705,9 @@ module.exports = async function handler(req, res) {
         theme,
         labels,
         labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg),
-        radius
+        radius,
+        view,
+        requestedWidth
       );
     }
 
@@ -1586,7 +1721,7 @@ module.exports = async function handler(req, res) {
 
     if (view === 'mini') {
       const picked = resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, customKicker });
-      const miniWidth = parseWidth(query.w || query.width, 315, 250, 500);
+      const miniWidth = parseWidth(requestedWidth, 315, 250, 500);
       let customIconUri = null;
       if (showIcons && !picked.empty && picked.repoName && picked.repoName !== '—') {
         const iconMode = String(query.repo_icon || '').toLowerCase();
@@ -1610,7 +1745,7 @@ module.exports = async function handler(req, res) {
         width: miniWidth,
         customIconUri
       });
-      return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
+      return sendSvg(res, svg, SUCCESS_CACHE_CONTROL);
     }
 
     const defaultTitle = isRepoMode
@@ -1634,11 +1769,11 @@ module.exports = async function handler(req, res) {
       numFormat
     });
 
-    return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
+    return sendSvg(res, svg, SUCCESS_CACHE_CONTROL);
   } catch (err) {
     if (isRedirect) {
       return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
     }
-    return sendError(res, theme, labels, err && err.message ? err.message : 'Unexpected server error', radius);
+    return sendError(res, theme, labels, err && err.message ? err.message : 'Unexpected server error', radius, view, requestedWidth);
   }
-}; 
+};
