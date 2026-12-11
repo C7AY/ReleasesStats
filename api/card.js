@@ -73,6 +73,17 @@ const ACCENT_PRESETS = {
   }
 };
 
+const VALID_FIELDS = ['downloads', 'releases', 'top_repo', 'latest', 'popular'];
+
+const Y_LAYOUTS = {
+  0: [],
+  1: [114],
+  2: [92, 134],
+  3: [78, 114, 150],
+  4: [72, 102, 132, 162],
+  5: [65, 91, 117, 143, 169]
+};
+
 const I18N = {
   en: {
     titleRepo: 'Release Stats • {name}',
@@ -85,6 +96,7 @@ const I18N = {
     mostPopular: 'Most Popular',
     ringTopRepo: 'Top Repo',
     ringLatestShare: 'Latest Share',
+    ringPopularShare: 'Popular Share',
     miniLatest: 'LATEST RELEASE',
     miniPopular: 'MOST POPULAR',
     miniTopRank: 'TOP #{rank} REPO',
@@ -108,6 +120,7 @@ const I18N = {
     mostPopular: 'Популярный релиз',
     ringTopRepo: 'Топ-репо',
     ringLatestShare: 'Доля нового',
+    ringPopularShare: 'Топ релиз',
     miniLatest: 'ПОСЛЕДНИЙ РЕЛИЗ',
     miniPopular: 'ПОПУЛЯРНЫЙ РЕЛИЗ',
     miniTopRank: 'ТОП #{rank} РЕПО',
@@ -150,6 +163,14 @@ function formatCompact(num) {
   return String(n);
 }
 
+function formatStatNumber(num, numFormat, langKey) {
+  const n = Number(num || 0);
+  if (numFormat === 'full') {
+    return n.toLocaleString(langKey === 'ru' ? 'ru-RU' : 'en-US');
+  }
+  return formatCompact(n);
+}
+
 function pluralRu(n, one, few, many) {
   const abs = Math.abs(Math.trunc(Number(n) || 0)) % 100;
   const mod10 = abs % 10;
@@ -159,8 +180,8 @@ function pluralRu(n, one, few, many) {
   return many;
 }
 
-function formatDownloadsLabel(count, langKey) {
-  const formatted = formatCompact(count);
+function formatDownloadsLabel(count, langKey, numFormat) {
+  const formatted = formatStatNumber(count, numFormat, langKey);
   if (langKey === 'ru') {
     return `${formatted} скач.`;
   }
@@ -175,9 +196,22 @@ function formatReleasesLabel(count, langKey) {
   return n === 1 ? '1 release' : `${n} releases`;
 }
 
-function parseColor(raw, themeKey) {
+function isFalseFlag(val) {
+  const str = String(val == null ? '' : val).trim().toLowerCase();
+  return str === '0' || str === 'false' || str === 'no';
+}
+
+function isTrueFlag(val) {
+  const str = String(val == null ? '' : val).trim().toLowerCase();
+  return str === '1' || str === 'true' || str === 'yes';
+}
+
+function parseColor(raw, themeKey, allowNone) {
   if (!raw) return null;
   const cleaned = String(raw).trim().toLowerCase();
+  if (allowNone && (cleaned === 'none' || cleaned === 'transparent')) {
+    return 'none';
+  }
   const presets = ACCENT_PRESETS[themeKey] || ACCENT_PRESETS.dark;
   if (presets[cleaned]) {
     return presets[cleaned];
@@ -189,38 +223,109 @@ function parseColor(raw, themeKey) {
   return null;
 }
 
+function parseRadius(raw) {
+  if (raw == null || raw === '') return 8;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 8;
+  return Math.max(0, Math.min(24, Math.round(n)));
+}
+
 function resolveTheme(query) {
   const rawTheme = String(query.theme || 'dark').toLowerCase();
   const themeKey = THEMES[rawTheme] ? rawTheme : 'dark';
   const theme = { ...THEMES[themeKey] };
 
-  const customAccent = parseColor(query.accent || query.color, themeKey);
+  const customAccent = parseColor(query.accent || query.color, themeKey, false);
   if (customAccent) {
     theme.title = customAccent;
     theme.ringProgress = customAccent;
     theme.icon = customAccent;
   }
 
-  const customIcon = parseColor(query.icon, themeKey);
+  const customTitle = parseColor(query.title_color, themeKey, false);
+  if (customTitle) {
+    theme.title = customTitle;
+  }
+
+  const customIcon = parseColor(query.icon || query.icon_color, themeKey, false);
   if (customIcon) {
     theme.icon = customIcon;
   }
 
-  const customBg = parseColor(query.bg, themeKey);
+  const customText = parseColor(query.text_color, themeKey, false);
+  if (customText) {
+    theme.text = customText;
+  }
+
+  const customValue = parseColor(query.value_color, themeKey, false);
+  if (customValue) {
+    theme.textStrong = customValue;
+  }
+
+  const customMuted = parseColor(query.muted_color, themeKey, false);
+  if (customMuted) {
+    theme.muted = customMuted;
+  }
+
+  const customRing = parseColor(query.ring_color, themeKey, false);
+  if (customRing) {
+    theme.ringProgress = customRing;
+  }
+
+  const customRingTrack = parseColor(query.ring_track, themeKey, false);
+  if (customRingTrack) {
+    theme.ringTrack = customRingTrack;
+  }
+
+  const customBg = parseColor(query.bg, themeKey, true);
   if (customBg) {
     theme.bg = customBg;
   }
 
-  const customBorder = parseColor(query.border, themeKey);
+  const customBorder = parseColor(query.border, themeKey, true);
   if (customBorder) {
     theme.border = customBorder;
+  }
+
+  if (isTrueFlag(query.hide_border) || isFalseFlag(query.border)) {
+    theme.border = 'none';
   }
 
   return theme;
 }
 
-function formatRepoTagCount(repoName, tag, count, maxLen) {
-  const suffix = ` (${formatCompact(count)})`;
+function parseFields(rawFields, isRepoMode) {
+  const defaultFields = isRepoMode
+    ? ['downloads', 'releases', 'latest', 'popular']
+    : ['downloads', 'releases', 'top_repo', 'latest', 'popular'];
+
+  if (rawFields === undefined) {
+    return defaultFields;
+  }
+
+  const str = String(rawFields).trim().toLowerCase();
+  if (!str || str === 'none') {
+    return [];
+  }
+
+  const seen = new Set();
+  const result = [];
+  const parts = str.split(',');
+
+  for (const part of parts) {
+    const key = part.trim();
+    if (!VALID_FIELDS.includes(key)) continue;
+    if (isRepoMode && key === 'top_repo') continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(key);
+  }
+
+  return result;
+}
+
+function formatRepoTagCount(repoName, tag, count, maxLen, numFormat, langKey) {
+  const suffix = ` (${formatStatNumber(count, numFormat, langKey)})`;
   const sep = ' / ';
   const budget = maxLen - suffix.length - sep.length;
   let r = String(repoName || '');
@@ -237,8 +342,8 @@ function formatRepoTagCount(repoName, tag, count, maxLen) {
   return `${r}${sep}${t}${suffix}`;
 }
 
-function formatRepoCount(repoName, count, maxLen) {
-  const suffix = ` (${formatCompact(count)})`;
+function formatRepoCount(repoName, count, maxLen, numFormat, langKey) {
+  const suffix = ` (${formatStatNumber(count, numFormat, langKey)})`;
   const budget = Math.max(4, maxLen - suffix.length);
   return `${truncate(repoName, budget)}${suffix}`;
 }
@@ -402,6 +507,9 @@ function computeStats(entries) {
   const latestPct = totalDownloads > 0 && latestRelease
     ? Math.min(100, Math.max(0, Math.round((latestRelease.downloads / totalDownloads) * 100)))
     : 0;
+  const popularPct = totalDownloads > 0 && topRelease
+    ? Math.min(100, Math.max(0, Math.round((topRelease.downloads / totalDownloads) * 100)))
+    : 0;
   const topRepoPct = totalDownloads > 0 && topRepo.downloads > 0
     ? Math.min(100, Math.max(0, Math.round((topRepo.downloads / totalDownloads) * 100)))
     : 0;
@@ -415,7 +523,8 @@ function computeStats(entries) {
     topRepoPct,
     latestRelease: latestRelease || { repo: '—', tag: '—', downloads: 0 },
     topRelease: topRelease || { repo: '—', tag: '—', downloads: 0 },
-    latestPct
+    latestPct,
+    popularPct
   };
 }
 
@@ -428,15 +537,16 @@ const ICONS = {
   arrowUpRight: 'M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'
 };
 
-function resolvePick({ user, repo, pick, stats, labels, langKey }) {
+function resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, customKicker }) {
   const safeUser = encodeURIComponent(user);
+  const overrideKicker = customKicker ? String(customKicker).trim().slice(0, 26) : '';
 
   if (repo) {
     return {
-      kicker: labels.miniRepo,
+      kicker: overrideKicker || labels.miniRepo,
       icon: ICONS.repo,
       repoName: repo,
-      rightTop: formatDownloadsLabel(stats.totalDownloads, langKey),
+      rightTop: formatDownloadsLabel(stats.totalDownloads, langKey, numFormat),
       rightBottom: formatReleasesLabel(stats.totalReleases, langKey),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(repo)}/releases`,
       empty: false
@@ -446,7 +556,7 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
   if (pick === 'latest') {
     if (stats.totalReleases === 0) {
       return {
-        kicker: labels.miniLatest,
+        kicker: overrideKicker || labels.miniLatest,
         icon: ICONS.clock,
         repoName: '—',
         rightTop: '0',
@@ -457,11 +567,11 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
     }
     const r = stats.latestRelease;
     return {
-      kicker: labels.miniLatest,
+      kicker: overrideKicker || labels.miniLatest,
       icon: ICONS.clock,
       repoName: r.repo,
       rightTop: `${truncate(r.tag, 12)}`,
-      rightBottom: formatDownloadsLabel(r.downloads, langKey),
+      rightBottom: formatDownloadsLabel(r.downloads, langKey, numFormat),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
       empty: false
     };
@@ -470,7 +580,7 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
   if (pick === 'popular') {
     if (stats.totalReleases === 0) {
       return {
-        kicker: labels.miniPopular,
+        kicker: overrideKicker || labels.miniPopular,
         icon: ICONS.star,
         repoName: '—',
         rightTop: '0',
@@ -481,11 +591,11 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
     }
     const r = stats.topRelease;
     return {
-      kicker: labels.miniPopular,
+      kicker: overrideKicker || labels.miniPopular,
       icon: ICONS.star,
       repoName: r.repo,
       rightTop: `${truncate(r.tag, 12)}`,
-      rightBottom: formatDownloadsLabel(r.downloads, langKey),
+      rightBottom: formatDownloadsLabel(r.downloads, langKey, numFormat),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
       empty: false
     };
@@ -497,7 +607,7 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
 
   if (!item) {
     return {
-      kicker: labels.miniTopRank.replace('{rank}', String(rank)),
+      kicker: overrideKicker || labels.miniTopRank.replace('{rank}', String(rank)),
       icon: ICONS.repo,
       repoName: labels.miniEmpty.replace('{rank}', String(rank)),
       rightTop: '—',
@@ -508,18 +618,21 @@ function resolvePick({ user, repo, pick, stats, labels, langKey }) {
   }
 
   return {
-    kicker: labels.miniTopRank.replace('{rank}', String(rank)),
+    kicker: overrideKicker || labels.miniTopRank.replace('{rank}', String(rank)),
     icon: ICONS.repo,
     repoName: item.name,
-    rightTop: formatDownloadsLabel(item.downloads, langKey),
+    rightTop: formatDownloadsLabel(item.downloads, langKey, numFormat),
     rightBottom: formatReleasesLabel(item.releasesCount, langKey),
     url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(item.name)}/releases`,
     empty: false
   };
 }
 
-function renderMiniCardSvg({ data, theme }) {
+function renderMiniCardSvg({ data, theme, radius, showIcons, showArrow }) {
   const titleColor = data.empty ? theme.muted : theme.title;
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+  const kickerX = showIcons ? 34 : 16;
+  const rightX = showArrow ? 279 : 299;
 
   return `<svg width="315" height="61" viewBox="0 0 315 61" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
   <style>
@@ -543,94 +656,158 @@ function renderMiniCardSvg({ data, theme }) {
       font-variant-numeric: tabular-nums;
     }
   </style>
-  <rect x="0.5" y="0.5" width="314" height="60" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
-  <svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
+  <rect x="0.5" y="0.5" width="314" height="60" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  ${showIcons ? `<svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
     <path d="${data.icon}" />
-  </svg>
-  <text x="34" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
+  </svg>` : ''}
+  <text x="${kickerX}" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
   <text x="16" y="45" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
-  <text x="279" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
-  <text x="279" y="44" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
-  <svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
+  <text x="${rightX}" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
+  <text x="${rightX}" y="44" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
+  ${showArrow ? `<svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
     <path d="${ICONS.arrowUpRight}" />
-  </svg>
+  </svg>` : ''}
 </svg>`;
 }
 
-function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
-  const radius = 36;
-  const cx = 424;
-  const cy = 87;
-  const circumference = 2 * Math.PI * radius;
-
-  const ringPct = isRepoMode ? stats.latestPct : stats.topRepoPct;
-  const dashOffset = circumference * (1 - ringPct / 100);
-  const ringCaptionLine1 = isRepoMode ? labels.ringLatestShare : labels.ringTopRepo;
-  const ringCaptionLine2 = isRepoMode
-    ? (stats.totalReleases > 0 ? truncate(stats.latestRelease.tag, 14) : '—')
-    : (stats.totalReleases > 0 ? truncate(stats.topRepo.name, 14) : '—');
-
-  let rows;
-  if (isRepoMode) {
-    const latestVal = stats.totalReleases > 0
-      ? `${truncate(stats.latestRelease.tag, 14)} (${formatCompact(stats.latestRelease.downloads)})`
-      : '—';
-    const topVal = stats.totalReleases > 0
-      ? `${truncate(stats.topRelease.tag, 14)} (${formatCompact(stats.topRelease.downloads)})`
-      : '—';
-
-    rows = [
-      { y: 72, label: labels.totalDownloads, value: formatCompact(stats.totalDownloads), icon: ICONS.download },
-      { y: 102, label: labels.totalReleases, value: String(stats.totalReleases), icon: ICONS.tag },
-      { y: 132, label: labels.latestRelease, value: latestVal, icon: ICONS.clock },
-      { y: 162, label: labels.mostPopular, value: topVal, icon: ICONS.star }
-    ];
-  } else {
-    const topRepoVal = stats.totalReleases > 0
-      ? formatRepoCount(stats.topRepo.name, stats.topRepo.downloads, 24)
-      : '—';
-    const latestVal = stats.totalReleases > 0
-      ? formatRepoTagCount(stats.latestRelease.repo, stats.latestRelease.tag, stats.latestRelease.downloads, 25)
-      : '—';
-    const topVal = stats.totalReleases > 0
-      ? formatRepoTagCount(stats.topRelease.repo, stats.topRelease.tag, stats.topRelease.downloads, 25)
-      : '—';
-
-    rows = [
-      { y: 65, label: labels.totalDownloads, value: formatCompact(stats.totalDownloads), icon: ICONS.download },
-      { y: 91, label: labels.totalReleases, value: `${stats.totalReleases} (${stats.reposCount} ${labels.reposWord})`, icon: ICONS.tag },
-      { y: 117, label: labels.topRepo, value: topRepoVal, icon: ICONS.repo },
-      { y: 143, label: labels.latestRelease, value: latestVal, icon: ICONS.clock },
-      { y: 169, label: labels.mostPopular, value: topVal, icon: ICONS.star }
-    ];
+function resolveRingConfig({ ringParam, isRepoMode, stats, labels }) {
+  if (ringParam === 'none' || ringParam === '0' || ringParam === 'off') {
+    return { show: false };
   }
 
-  const rowsMarkup = rows
-    .map((row) => `
-    <g transform="translate(24, ${row.y})">
-      <svg x="0" y="-12" width="15" height="15" viewBox="0 0 16 16" fill="${theme.icon}">
+  let effective = ringParam;
+  if (!effective || effective === 'auto') {
+    effective = isRepoMode ? 'latest' : 'top_repo';
+  }
+  if (isRepoMode && effective === 'top_repo') {
+    effective = 'latest';
+  }
+
+  if (effective === 'popular') {
+    const caption2 = stats.totalReleases > 0
+      ? (isRepoMode ? truncate(stats.topRelease.tag, 14) : truncate(`${stats.topRelease.repo} · ${stats.topRelease.tag}`, 16))
+      : '—';
+    return {
+      show: true,
+      pct: stats.popularPct,
+      caption1: labels.ringPopularShare,
+      caption2
+    };
+  }
+
+  if (effective === 'latest') {
+    const caption2 = stats.totalReleases > 0
+      ? (isRepoMode ? truncate(stats.latestRelease.tag, 14) : truncate(`${stats.latestRelease.repo} · ${stats.latestRelease.tag}`, 16))
+      : '—';
+    return {
+      show: true,
+      pct: stats.latestPct,
+      caption1: labels.ringLatestShare,
+      caption2
+    };
+  }
+
+  return {
+    show: true,
+    pct: stats.topRepoPct,
+    caption1: labels.ringTopRepo,
+    caption2: stats.totalReleases > 0 ? truncate(stats.topRepo.name, 14) : '—'
+  };
+}
+
+function renderCardSvg({ title, isRepoMode, stats, theme, labels, langKey, fields, ringParam, radius, showIcons, animate, numFormat }) {
+  const ring = resolveRingConfig({ ringParam, isRepoMode, stats, labels });
+  const radiusRing = 36;
+  const cx = 424;
+  const cy = 87;
+  const circumference = 2 * Math.PI * radiusRing;
+  const dashOffset = ring.show ? circumference * (1 - ring.pct / 100) : 0;
+
+  const valueX = ring.show ? 332 : 447;
+  const labelX = showIcons ? 23 : 0;
+  const maxRepoLen = ring.show ? 24 : 38;
+  const maxRepoTagLen = ring.show ? 25 : 40;
+  const maxTagLen = ring.show ? 14 : 26;
+
+  const fieldDefinitions = {
+    downloads: () => ({
+      label: labels.totalDownloads,
+      value: formatStatNumber(stats.totalDownloads, numFormat, langKey),
+      icon: ICONS.download
+    }),
+    releases: () => ({
+      label: labels.totalReleases,
+      value: isRepoMode
+        ? formatStatNumber(stats.totalReleases, numFormat, langKey)
+        : `${formatStatNumber(stats.totalReleases, numFormat, langKey)} (${stats.reposCount} ${labels.reposWord})`,
+      icon: ICONS.tag
+    }),
+    top_repo: () => ({
+      label: labels.topRepo,
+      value: stats.totalReleases > 0
+        ? formatRepoCount(stats.topRepo.name, stats.topRepo.downloads, maxRepoLen, numFormat, langKey)
+        : '—',
+      icon: ICONS.repo
+    }),
+    latest: () => ({
+      label: labels.latestRelease,
+      value: stats.totalReleases > 0
+        ? (isRepoMode
+          ? `${truncate(stats.latestRelease.tag, maxTagLen)} (${formatStatNumber(stats.latestRelease.downloads, numFormat, langKey)})`
+          : formatRepoTagCount(stats.latestRelease.repo, stats.latestRelease.tag, stats.latestRelease.downloads, maxRepoTagLen, numFormat, langKey))
+        : '—',
+      icon: ICONS.clock
+    }),
+    popular: () => ({
+      label: labels.mostPopular,
+      value: stats.totalReleases > 0
+        ? (isRepoMode
+          ? `${truncate(stats.topRelease.tag, maxTagLen)} (${formatStatNumber(stats.topRelease.downloads, numFormat, langKey)})`
+          : formatRepoTagCount(stats.topRelease.repo, stats.topRelease.tag, stats.topRelease.downloads, maxRepoTagLen, numFormat, langKey))
+        : '—',
+      icon: ICONS.star
+    })
+  };
+
+  const activeFields = fields.filter((key) => Boolean(fieldDefinitions[key])).slice(0, 5);
+  const yPositions = Y_LAYOUTS[activeFields.length] || Y_LAYOUTS[5];
+
+  const rowsMarkup = activeFields
+    .map((key, idx) => {
+      const row = fieldDefinitions[key]();
+      const y = yPositions[idx];
+      return `
+    <g transform="translate(24, ${y})">
+      ${showIcons ? `<svg x="0" y="-12" width="15" height="15" viewBox="0 0 16 16" fill="${theme.icon}">
         <path d="${row.icon}" />
-      </svg>
-      <text x="23" y="0" class="label">${escapeXml(row.label)}:</text>
-      <text x="332" y="0" text-anchor="end" class="value">${escapeXml(row.value)}</text>
-    </g>`)
+      </svg>` : ''}
+      <text x="${labelX}" y="0" class="label">${escapeXml(row.label)}:</text>
+      <text x="${valueX}" y="0" text-anchor="end" class="value">${escapeXml(row.value)}</text>
+    </g>`;
+    })
     .join('');
 
-  return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
-  <style>
-    .title {
-      font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      fill: ${theme.title};
-    }
-    .label {
-      font: 600 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      fill: ${theme.text};
-    }
-    .value {
-      font: 700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      fill: ${theme.textStrong};
-      font-variant-numeric: tabular-nums;
-    }
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
+  const ringMarkup = ring.show ? `
+  <g>
+    <circle cx="${cx}" cy="${cy}" r="${radiusRing}" stroke="${theme.ringTrack}" stroke-width="6.5" fill="none" />
+    <circle
+      cx="${cx}"
+      cy="${cy}"
+      r="${radiusRing}"
+      stroke="${theme.ringProgress}"
+      stroke-width="6.5"
+      stroke-linecap="round"
+      fill="none"
+      transform="rotate(-90 ${cx} ${cy})"
+      class="ring-arc"
+    />
+    <text x="${cx}" y="${cy + 6}" text-anchor="middle" class="ring-pct">${ring.pct}%</text>
+    <text x="${cx}" y="149" text-anchor="middle" class="ring-caption">${escapeXml(ring.caption1)}</text>
+    <text x="${cx}" y="165" text-anchor="middle" class="ring-sub">${escapeXml(ring.caption2)}</text>
+  </g>` : '';
+
+  const ringStyles = ring.show ? `
     .ring-pct {
       font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
       fill: ${theme.textStrong};
@@ -646,46 +823,47 @@ function renderCardSvg({ title, isRepoMode, stats, theme, labels }) {
     }
     .ring-arc {
       stroke-dasharray: ${circumference.toFixed(2)};
-      stroke-dashoffset: ${dashOffset.toFixed(2)};
-      animation: ringAnim 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+      stroke-dashoffset: ${dashOffset.toFixed(2)};${animate ? `
+      animation: ringAnim 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;` : ''}
+    }${animate ? `
     @keyframes ringAnim {
       from { stroke-dashoffset: ${circumference.toFixed(2)}; }
       to { stroke-dashoffset: ${dashOffset.toFixed(2)}; }
     }
     @media (prefers-reduced-motion: reduce) {
       .ring-arc { animation: none; }
+    }` : ''}` : '';
+
+  return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+  <style>
+    .title {
+      font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.title};
     }
+    .label {
+      font: 600 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.text};
+    }
+    .value {
+      font: 700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      fill: ${theme.textStrong};
+      font-variant-numeric: tabular-nums;
+    }${ringStyles}
   </style>
-  <rect x="0.5" y="0.5" width="494" height="195" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
-  <text x="24" y="34" class="title">${escapeXml(truncate(title, 36))}</text>
+  <rect x="0.5" y="0.5" width="494" height="195" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
+  <text x="24" y="34" class="title">${escapeXml(truncate(title, 44))}</text>
   ${rowsMarkup}
-  <g>
-    <circle cx="${cx}" cy="${cy}" r="${radius}" stroke="${theme.ringTrack}" stroke-width="6.5" fill="none" />
-    <circle
-      cx="${cx}"
-      cy="${cy}"
-      r="${radius}"
-      stroke="${theme.ringProgress}"
-      stroke-width="6.5"
-      stroke-linecap="round"
-      fill="none"
-      transform="rotate(-90 ${cx} ${cy})"
-      class="ring-arc"
-    />
-    <text x="${cx}" y="${cy + 6}" text-anchor="middle" class="ring-pct">${ringPct}%</text>
-    <text x="${cx}" y="149" text-anchor="middle" class="ring-caption">${escapeXml(ringCaptionLine1)}</text>
-    <text x="${cx}" y="165" text-anchor="middle" class="ring-sub">${escapeXml(ringCaptionLine2)}</text>
-  </g>
+  ${ringMarkup}
 </svg>`;
 }
 
-function renderErrorSvg({ title, message, theme }) {
+function renderErrorSvg({ title, message, theme, radius }) {
   const safeMsg = String(message || '');
   const line1 = safeMsg.slice(0, 56);
   const line2 = safeMsg.slice(56, 112);
+  const strokeAttr = theme.border === 'none' ? 'stroke="none"' : `stroke="${theme.border}"`;
 
-  return `<svg width="495" height="195" viewBox="0 0 495 195" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
+  return `<svg width="495" height="196" viewBox="0 0 495 196" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(title)}">
   <style>
     .err-title {
       font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -696,7 +874,7 @@ function renderErrorSvg({ title, message, theme }) {
       fill: ${theme.text};
     }
   </style>
-  <rect x="0.5" y="0.5" width="494" height="194" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
+  <rect x="0.5" y="0.5" width="494" height="195" rx="${radius}" fill="${theme.bg}" ${strokeAttr} />
   <svg x="25" y="34" width="20" height="20" viewBox="0 0 16 16" fill="${theme.error}">
     <path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />
   </svg>
@@ -706,11 +884,12 @@ function renderErrorSvg({ title, message, theme }) {
 </svg>`;
 }
 
-function sendError(res, theme, labels, message) {
+function sendError(res, theme, labels, message, radius) {
   const svg = renderErrorSvg({
     title: labels.errorTitle,
     message,
-    theme
+    theme,
+    radius
   });
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -723,15 +902,23 @@ module.exports = async function handler(req, res) {
   const repo = String(query.repo || '').trim();
   const view = String(query.view || 'card').toLowerCase() === 'mini' ? 'mini' : 'card';
   const pick = String(query.pick || 'top1').toLowerCase();
-  const isRedirect = query.go === '1' || query.go === 'true';
+  const isRedirect = isTrueFlag(query.go);
   const langKey = String(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
+  const numFormat = String(query.num_format || 'compact').toLowerCase() === 'full' ? 'full' : 'compact';
+  const radius = parseRadius(query.radius);
+  const showIcons = !(isFalseFlag(query.icons) || isTrueFlag(query.hide_icons));
+  const showArrow = !(isFalseFlag(query.arrow) || isTrueFlag(query.hide_arrow));
+  const animate = !isFalseFlag(query.animate);
+  const ringParam = isTrueFlag(query.hide_ring) ? 'none' : String(query.ring || 'auto').toLowerCase();
+  const customTitle = query.title ? String(query.title).trim() : '';
+  const customKicker = query.kicker ? String(query.kicker).trim() : '';
 
   const theme = resolveTheme(query);
   const labels = I18N[langKey];
 
   if (!user) {
     if (isRedirect) return res.redirect(302, WEB_BASE);
-    return sendError(res, theme, labels, labels.missingUser);
+    return sendError(res, theme, labels, labels.missingUser, radius);
   }
 
   try {
@@ -749,46 +936,56 @@ module.exports = async function handler(req, res) {
         const msg = isRepoMode
           ? labels.notFoundRepo.replace('{user}', user).replace('{repo}', repo)
           : labels.notFoundUser.replace('{user}', user);
-        return sendError(res, theme, labels, msg);
+        return sendError(res, theme, labels, msg, radius);
       }
       if (status === 403 || status === 429) {
-        return sendError(res, theme, labels, labels.rateLimit);
+        return sendError(res, theme, labels, labels.rateLimit, radius);
       }
       const apiMsg = data && data.message ? data.message : 'Unknown error';
       return sendError(
         res,
         theme,
         labels,
-        labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg)
+        labels.apiError.replace('{status}', String(status)).replace('{message}', apiMsg),
+        radius
       );
     }
 
     const stats = computeStats(result.releases);
 
     if (isRedirect) {
-      const picked = resolvePick({ user, repo, pick, stats, labels, langKey });
+      const picked = resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, customKicker });
       res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
       return res.redirect(302, picked.url);
     }
 
     if (view === 'mini') {
-      const picked = resolvePick({ user, repo, pick, stats, labels, langKey });
-      const svg = renderMiniCardSvg({ data: picked, theme });
+      const picked = resolvePick({ user, repo, pick, stats, labels, langKey, numFormat, customKicker });
+      const svg = renderMiniCardSvg({ data: picked, theme, radius, showIcons, showArrow });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
       return res.status(200).send(svg);
     }
 
-    const title = isRepoMode
+    const defaultTitle = isRepoMode
       ? labels.titleRepo.replace('{name}', repo)
       : labels.titleUser.replace('{name}', user);
+    const title = customTitle || defaultTitle;
+    const fields = parseFields(query.fields, isRepoMode);
 
     const svg = renderCardSvg({
       title,
       isRepoMode,
       stats,
       theme,
-      labels
+      labels,
+      langKey,
+      fields,
+      ringParam,
+      radius,
+      showIcons,
+      animate,
+      numFormat
     });
 
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
@@ -798,6 +995,6 @@ module.exports = async function handler(req, res) {
     if (isRedirect) {
       return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
     }
-    return sendError(res, theme, labels, err && err.message ? err.message : 'Unexpected server error');
+    return sendError(res, theme, labels, err && err.message ? err.message : 'Unexpected server error', radius);
   }
 };
