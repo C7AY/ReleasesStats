@@ -2835,11 +2835,10 @@ function generateReadmeCode() {
     }
     if (miniSlots.length > 0) {
       const miniRows = [];
+      const mdMiniW = builderState.bottomMiniWide ? 411 : 315;
       for (let i = 0; i < miniSlots.length; i += 2) {
-        const row = miniSlots.slice(i, i + 2).map((slot, offset) => {
-          const idx = i + offset;
-          const w = (showMain && idx < 3) ? 315 : (builderState.bottomMiniWide ? 411 : 315);
-          const m = buildMiniCardUrls(slot, w);
+        const row = miniSlots.slice(i, i + 2).map(slot => {
+          const m = buildMiniCardUrls(slot, mdMiniW);
           return `[![${m.altText}](${m.imgUrl})](${m.linkUrl})`;
         });
         miniRows.push(row.join(' '));
@@ -2869,6 +2868,7 @@ function generateReadmeCode() {
     } else {
       const topMini = miniSlots.slice(0, 3);
       const bottomMini = miniSlots.slice(3);
+      const hasBelowBlocks = bottomMini.length > 0 || pinSlots.length > 0;
 
       const topLines = [
         '<p align="left">',
@@ -2880,7 +2880,9 @@ function generateReadmeCode() {
         topLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
       });
       topLines.push('</p>');
-      topLines.push('<br clear="left"/>');
+      if (!hasBelowBlocks) {
+        topLines.push('<br clear="left"/>');
+      }
       blocks.push(topLines.join('\n'));
 
       if (bottomMini.length > 0) {
