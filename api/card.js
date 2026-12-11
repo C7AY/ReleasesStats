@@ -1,5 +1,11 @@
+const dns = require('dns');
+const net = require('net');
+
 const API_BASE = 'https://api.github.com';
 const WEB_BASE = 'https://github.com';
+const MAX_ICON_BYTES = 180 * 1024;
+const GITHUB_USER_RE = /^[a-zA-Z0-9-]{1,39}$/;
+const GITHUB_REPO_RE = /^[a-zA-Z0-9._-]{1,100}$/;
 
 const THEMES = {
   dark: {
@@ -168,6 +174,8 @@ const I18N = {
     pinDownloadsWord: 'downloads',
     errorTitle: 'Unable to load release stats',
     missingUser: 'Missing required "user" query parameter.',
+    invalidUser: 'Invalid GitHub username format.',
+    invalidRepo: 'Invalid GitHub repository name format.',
     missingRepoForPin: 'Specify "repo" (or "pick=top1") for pin view.',
     notFoundUser: 'GitHub user "{user}" was not found.',
     notFoundRepo: 'Repository "{user}/{repo}" was not found.',
@@ -197,6 +205,8 @@ const I18N = {
     pinDownloadsWord: 'скач.',
     errorTitle: 'Не удалось загрузить статистику',
     missingUser: 'Не указан обязательный параметр "user".',
+    invalidUser: 'Некорректный формат имени пользователя GitHub.',
+    invalidRepo: 'Некорректный формат названия репозитория GitHub.',
     missingRepoForPin: 'Укажите "repo" (или "pick=top1") для пин-карточки.',
     notFoundUser: 'Пользователь GitHub "{user}" не найден.',
     notFoundRepo: 'Репозиторий "{user}/{repo}" не найден.',
@@ -474,8 +484,24 @@ function getHeaders() {
   return headers;
 }
 
+function firstQueryValue(val) {
+  if (Array.isArray(val)) return String(val[0] == null ? '' : val[0]);
+  return String(val == null ? '' : val);
+}
+
+function isValidGithubUser(user) {
+  return GITHUB_USER_RE.test(user) && !user.startsWith('-') && !user.endsWith('-');
+}
+
+function isValidGithubRepo(repo) {
+  return GITHUB_REPO_RE.test(repo) && repo !== '.' && repo !== '..';
+}
+
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: getHeaders() });
+  const res = await fetch(url, {
+    headers: getHeaders(),
+    signal: AbortSignal.timeout(8000)
+  });
   let data = null;
   try {
     data = await res.json();
@@ -540,7 +566,7 @@ async function fetchAllUserReleases(user) {
   for (let i = 0; i < repos.length; i += batchSize) {
     const batch = repos.slice(i, i + batchSize);
     const results = await Promise.all(
-      batch.map((r) => fetchRepoReleases(user, r.name))
+      batch.map((r) => fetchRepoReleases(user, r.name, 3))
     );
 
     for (const item of results) {
@@ -572,47 +598,143 @@ function guessMimeFromUrl(url, contentType) {
   return '';
 }
 
-function isSafeHttpsUrl(rawUrl) {
+function isPrivateOrReservedIpv4(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function isPrivateOrReservedIp(rawIp) {
+  const ip = String(rawIp || '').trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  const ver = net.isIP(ip);
+  if (ver === 4) {
+    return isPrivateOrReservedIpv4(ip);
+  }
+  if (ver === 6) {
+    if (ip === '::' || ip === '::1') return true;
+    if (ip.startsWith('::ffff:')) {
+      const mapped = ip.slice(7);
+      if (net.isIP(mapped) === 4) {
+        return isPrivateOrReservedIpv4(mapped);
+      }
+      const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+      if (hexMatch) {
+        const hi = parseInt(hexMatch[1], 16);
+        const lo = parseInt(hexMatch[2], 16);
+        const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        return isPrivateOrReservedIpv4(ipv4);
+      }
+      return true;
+    }
+    if (/^f[cd][0-9a-f]{0,2}:/.test(ip)) return true;
+    if (/^fe[89ab][0-9a-f]?:/.test(ip)) return true;
+    if (/^ff[0-9a-f]{0,2}:/.test(ip)) return true;
+    if (/^0+:0+:0+:0+:0+:0+:0+:[01]$/.test(ip)) return true;
+    return false;
+  }
+  return true;
+}
+
+function parseSafeHttpsUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1') return false;
-    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)) return false;
-    return true;
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.port && parsed.port !== '443') return null;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+      return null;
+    }
+    if (net.isIP(host) !== 0 && isPrivateOrReservedIp(host)) {
+      return null;
+    }
+    return parsed;
   } catch (e) {
-    return false;
+    return null;
   }
 }
 
+async function readResponseBytesWithLimit(res, maxBytes) {
+  const lenHeader = Number(res.headers.get('content-length') || 0);
+  if (Number.isFinite(lenHeader) && lenHeader > maxBytes) {
+    return null;
+  }
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => {});
+            return null;
+          }
+          chunks.push(Buffer.from(value));
+        }
+      }
+    } catch (e) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    return total > 0 ? Buffer.concat(chunks, total) : null;
+  }
+  const arr = await res.arrayBuffer();
+  if (!arr || arr.byteLength === 0 || arr.byteLength > maxBytes) {
+    return null;
+  }
+  return Buffer.from(arr);
+}
+
 async function fetchImageDataUri(url, timeoutMs = 2000) {
-  if (!isSafeHttpsUrl(url)) return null;
+  const parsed = parseSafeHttpsUrl(url);
+  if (!parsed) return null;
   try {
-    const res = await fetch(url, {
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (net.isIP(host) === 0) {
+      const records = await dns.promises.lookup(host, { all: true });
+      if (!Array.isArray(records) || records.length === 0) return null;
+      if (records.some((rec) => isPrivateOrReservedIp(rec.address))) return null;
+    }
+    const res = await fetch(parsed.href, {
+      redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
       headers: { 'User-Agent': 'ReleasesStats-SVG-Card/1.0' }
     });
     if (!res.ok) return null;
     const mime = guessMimeFromUrl(url, res.headers.get('content-type'));
     if (!mime) return null;
-    const arr = await res.arrayBuffer();
-    if (!arr || arr.byteLength === 0 || arr.byteLength > 180 * 1024) {
-      return null;
-    }
-    const b64 = Buffer.from(arr).toString('base64');
-    return `data:${mime};base64,${b64}`;
+    const buf = await readResponseBytesWithLimit(res, MAX_ICON_BYTES);
+    if (!buf) return null;
+    return `data:${mime};base64,${buf.toString('base64')}`;
   } catch (e) {
     return null;
   }
 }
 
 function buildRawRepoFileUrl(user, repo, branch, filePath) {
-  const cleanPath = String(filePath || '').replace(/^\/+/, '');
-  const encodedPath = cleanPath
-    .split('/')
-    .filter(Boolean)
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
+  const cleanPath = String(filePath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const segments = cleanPath.split('/').filter(Boolean);
+  if (segments.length === 0 || segments.some((seg) => seg === '.' || seg === '..')) {
+    return null;
+  }
+  const encodedPath = segments.map((seg) => encodeURIComponent(seg)).join('/');
   const ref = encodeURIComponent(branch || 'HEAD');
   return `https://raw.githubusercontent.com/${encodeURIComponent(user)}/${encodeURIComponent(repo)}/${ref}/${encodedPath}`;
 }
@@ -624,14 +746,16 @@ async function resolveRepoIcon({ user, repo, defaultBranch, repoIconMode, iconPa
 
   if (iconPath && String(iconPath).trim()) {
     const rawUrl = buildRawRepoFileUrl(user, repo, defaultBranch || 'HEAD', String(iconPath).trim());
+    if (!rawUrl) return null;
     return fetchImageDataUri(rawUrl, 2200);
   }
 
   if (repoIconMode === 'auto' || repoIconMode === '1' || repoIconMode === 'true') {
     const branch = defaultBranch || 'HEAD';
-    const probes = ICON_CANDIDATES.map((candidate) =>
-      fetchImageDataUri(buildRawRepoFileUrl(user, repo, branch, candidate), 1400)
-    );
+    const probes = ICON_CANDIDATES.map((candidate) => {
+      const rawUrl = buildRawRepoFileUrl(user, repo, branch, candidate);
+      return rawUrl ? fetchImageDataUri(rawUrl, 1400) : Promise.resolve(null);
+    });
     const results = await Promise.all(probes);
     for (const uri of results) {
       if (uri) return uri;
@@ -647,7 +771,10 @@ async function resolveRepoIcon({ user, repo, defaultBranch, repoIconMode, iconPa
         /(^|\/)(icon|appicon|logo|favicon|app)[^/]*\.(png|svg|ico|webp)$/i.test(item.path)
       );
       if (match) {
-        return fetchImageDataUri(buildRawRepoFileUrl(user, repo, branch, match.path), 1800);
+        const matchUrl = buildRawRepoFileUrl(user, repo, branch, match.path);
+        if (matchUrl) {
+          return fetchImageDataUri(matchUrl, 1800);
+        }
       }
     }
   }
@@ -1255,6 +1382,14 @@ function renderErrorSvg({ title, message, theme, radius }) {
 </svg>`;
 }
 
+function sendSvg(res, svg, cacheControl) {
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+  return res.status(200).send(svg);
+}
+
 function sendError(res, theme, labels, message, radius) {
   const svg = renderErrorSvg({
     title: labels.errorTitle,
@@ -1262,9 +1397,7 @@ function sendError(res, theme, labels, message, radius) {
     theme,
     radius
   });
-  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  return res.status(200).send(svg);
+  return sendSvg(res, svg, 'no-cache, no-store, must-revalidate');
 }
 
 async function handlePinView({ req, res, query, user, repo, pick, theme, labels, langKey, radius, showIcons, numFormat, isRedirect }) {
@@ -1358,28 +1491,26 @@ async function handlePinView({ req, res, query, user, repo, pick, theme, labels,
     numFormat
   });
 
-  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-  return res.status(200).send(svg);
+  return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
 }
 
 module.exports = async function handler(req, res) {
   const query = req.query || {};
-  const user = String(query.user || '').trim();
-  const repo = String(query.repo || '').trim();
-  const rawView = String(query.view || 'card').toLowerCase();
+  const user = firstQueryValue(query.user).trim();
+  const repo = firstQueryValue(query.repo).trim();
+  const rawView = firstQueryValue(query.view || 'card').toLowerCase();
   const view = rawView === 'mini' ? 'mini' : rawView === 'pin' ? 'pin' : 'card';
-  const pick = String(query.pick || 'top1').toLowerCase();
+  const pick = firstQueryValue(query.pick || 'top1').toLowerCase();
   const isRedirect = isTrueFlag(query.go);
-  const langKey = String(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
-  const numFormat = String(query.num_format || 'compact').toLowerCase() === 'full' ? 'full' : 'compact';
+  const langKey = firstQueryValue(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
+  const numFormat = firstQueryValue(query.num_format || 'compact').toLowerCase() === 'full' ? 'full' : 'compact';
   const radius = parseRadius(query.radius);
   const showIcons = !(isFalseFlag(query.icons) || isTrueFlag(query.hide_icons));
   const showArrow = !(isFalseFlag(query.arrow) || isTrueFlag(query.hide_arrow));
   const animate = !isFalseFlag(query.animate);
-  const ringParam = isTrueFlag(query.hide_ring) ? 'none' : String(query.ring || 'auto').toLowerCase();
-  const customTitle = query.title ? String(query.title).trim() : '';
-  const customKicker = query.kicker ? String(query.kicker).trim() : '';
+  const ringParam = isTrueFlag(query.hide_ring) ? 'none' : firstQueryValue(query.ring || 'auto').toLowerCase();
+  const customTitle = query.title ? firstQueryValue(query.title).trim() : '';
+  const customKicker = query.kicker ? firstQueryValue(query.kicker).trim() : '';
 
   const theme = resolveTheme(query);
   const labels = I18N[langKey];
@@ -1387,6 +1518,14 @@ module.exports = async function handler(req, res) {
   if (!user) {
     if (isRedirect) return res.redirect(302, WEB_BASE);
     return sendError(res, theme, labels, labels.missingUser, radius);
+  }
+  if (!isValidGithubUser(user)) {
+    if (isRedirect) return res.redirect(302, WEB_BASE);
+    return sendError(res, theme, labels, labels.invalidUser, radius);
+  }
+  if (repo && !isValidGithubRepo(repo)) {
+    if (isRedirect) return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
+    return sendError(res, theme, labels, labels.invalidRepo, radius);
   }
 
   try {
@@ -1471,9 +1610,7 @@ module.exports = async function handler(req, res) {
         width: miniWidth,
         customIconUri
       });
-      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-      return res.status(200).send(svg);
+      return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
     }
 
     const defaultTitle = isRepoMode
@@ -1497,9 +1634,7 @@ module.exports = async function handler(req, res) {
       numFormat
     });
 
-    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
-    return res.status(200).send(svg);
+    return sendSvg(res, svg, 'public, max-age=3600, s-maxage=3600');
   } catch (err) {
     if (isRedirect) {
       return res.redirect(302, `${WEB_BASE}/${encodeURIComponent(user)}`);
