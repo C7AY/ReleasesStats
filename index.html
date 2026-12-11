@@ -2090,12 +2090,20 @@ function stripHash(hex) {
 function sanitizeBaseUrl(url, fallback) {
   const raw = String(url || '').trim();
   if (!raw) return fallback;
-  return raw.replace(/\/+$/, '');
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return fallback;
+    }
+    return raw.replace(/\/+$/, '');
+  } catch (e) {
+    return fallback;
+  }
 }
 
 function buildMainDashboardLink() {
   const user = (builderState.user || 'username').trim();
-  const base = String(builderState.dashboardUrl || DEFAULT_DASHBOARD_BASE).trim() || DEFAULT_DASHBOARD_BASE;
+  const base = sanitizeBaseUrl(builderState.dashboardUrl, DEFAULT_DASHBOARD_BASE);
   if (base.includes('{user}')) {
     return base.replace(/\{user\}/g, encodeURIComponent(user));
   }
@@ -2864,7 +2872,7 @@ function generateReadmeCode() {
 
   if (showMain) {
     if (miniSlots.length === 0) {
-      blocks.push(`<a href="${mainLinkUrl}"><img src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" /></a>`);
+      blocks.push(`<a href="${escapeHtml(mainLinkUrl)}"><img src="${escapeHtml(mainImgUrl)}" alt="${escapeHtml(mainAlt)}" /></a>`);
     } else {
       const topMini = miniSlots.slice(0, 3);
       const bottomMini = miniSlots.slice(3);
@@ -2872,12 +2880,12 @@ function generateReadmeCode() {
 
       const topLines = [
         '<p align="left">',
-        `  <a href="${mainLinkUrl}"><img align="left" src="${mainImgUrl}" alt="${escapeHtml(mainAlt)}" /></a>`
+        `  <a href="${escapeHtml(mainLinkUrl)}"><img align="left" src="${escapeHtml(mainImgUrl)}" alt="${escapeHtml(mainAlt)}" /></a>`
       ];
       topMini.forEach((slot, idx) => {
         const m = buildMiniCardUrls(slot, 315);
         const br = idx < topMini.length - 1 ? '<br/>' : '';
-        topLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
+        topLines.push(`  <a href="${escapeHtml(m.linkUrl)}"><img src="${escapeHtml(m.imgUrl)}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
       });
       topLines.push('</p>');
       if (!hasBelowBlocks) {
@@ -2892,7 +2900,7 @@ function generateReadmeCode() {
           const m = buildMiniCardUrls(slot, bottomWidth);
           const isRowEnd = (idx % 2 === 1) && (idx < bottomMini.length - 1);
           const br = isRowEnd ? '<br/>' : '';
-          bLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
+          bLines.push(`  <a href="${escapeHtml(m.linkUrl)}"><img src="${escapeHtml(m.imgUrl)}" alt="${escapeHtml(m.altText)}" /></a>${br}`);
         });
         bLines.push('</p>');
         blocks.push(bLines.join('\n'));
@@ -2904,7 +2912,7 @@ function generateReadmeCode() {
     miniSlots.forEach((slot, idx) => {
       const m = buildMiniCardUrls(slot, miniWidth);
       const isRowEnd = (idx % 2 === 1) && (idx < miniSlots.length - 1);
-      mLines.push(`  <a href="${m.linkUrl}"><img src="${m.imgUrl}" alt="${escapeHtml(m.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
+      mLines.push(`  <a href="${escapeHtml(m.linkUrl)}"><img src="${escapeHtml(m.imgUrl)}" alt="${escapeHtml(m.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
     });
     mLines.push('</p>');
     blocks.push(mLines.join('\n'));
@@ -2915,7 +2923,7 @@ function generateReadmeCode() {
     pinSlots.forEach((slot, idx) => {
       const p = buildPinCardUrls(slot, idx);
       const isRowEnd = (idx % 2 === 1) && (idx < pinSlots.length - 1);
-      pLines.push(`  <a href="${p.linkUrl}"><img src="${p.imgUrl}" alt="${escapeHtml(p.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
+      pLines.push(`  <a href="${escapeHtml(p.linkUrl)}"><img src="${escapeHtml(p.imgUrl)}" alt="${escapeHtml(p.altText)}" /></a>${isRowEnd ? '<br/>' : ''}`);
     });
     pLines.push('</p>');
     blocks.push(pLines.join('\n'));
