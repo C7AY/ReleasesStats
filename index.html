@@ -1,81 +1,285 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GitHub Releases Dashboard</title>
+<meta name="description" content="Веб-дашборд статистики скачиваний релизов с GitHub без зависимостей.">
+<meta property="og:title" content="GitHub Releases Dashboard">
+<meta property="og:description" content="Веб-дашборд статистики скачиваний релизов с GitHub без зависимостей.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  (function() {
+    try {
+      var savedTheme = localStorage.getItem('gh_releases_theme');
+      var initialTheme = (savedTheme === 'light' || savedTheme === 'dark')
+        ? savedTheme
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', initialTheme);
+
+      var savedLang = localStorage.getItem('gh_releases_lang');
+      var navLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+      var initialLang = (savedLang === 'ru' || savedLang === 'en')
+        ? savedLang
+        : (navLang.indexOf('ru') === 0 ? 'ru' : 'en');
+      document.documentElement.setAttribute('lang', initialLang);
+    } catch (e) {}
+  })();
+</script>
 <style>
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #0d1117;
-    color: #c9d1d9;
-    margin: 0;
-    padding: 32px 24px;
+  :root,
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg-canvas: #0d1117;
+    --bg-surface: #161b22;
+    --bg-surface-hover: #1c2128;
+    --bg-subtle: #21262d;
+    --bg-subtle-hover: #30363d;
+    --bg-table-head: #1c2128;
+    --bg-row-hover: rgba(177, 186, 196, 0.04);
+    --border-default: #30363d;
+    --border-muted: #21262d;
+    --border-hover: #8b949e;
+    --text-primary: #f0f6fc;
+    --text-default: #c9d1d9;
+    --text-muted: #8b949e;
+    --accent-link: #58a6ff;
+    --accent-active-bg: rgba(56, 139, 253, 0.08);
+    --btn-primary-bg: #238636;
+    --btn-primary-hover: #2ea043;
+    --btn-primary-border: rgba(240, 246, 252, 0.1);
+    --btn-primary-text: #ffffff;
+    --danger-fg: #f85149;
+    --focus-ring: rgba(88, 166, 255, 0.35);
+    --shadow-card: 0 1px 0 rgba(1, 4, 9, 0.4);
   }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg-canvas: #ffffff;
+    --bg-surface: #f6f8fa;
+    --bg-surface-hover: #f3f4f6;
+    --bg-subtle: #f6f8fa;
+    --bg-subtle-hover: #eaeef2;
+    --bg-table-head: #f6f8fa;
+    --bg-row-hover: rgba(208, 215, 222, 0.24);
+    --border-default: #d0d7de;
+    --border-muted: #d8dee4;
+    --border-hover: #8c959f;
+    --text-primary: #1f2328;
+    --text-default: #1f2328;
+    --text-muted: #656d76;
+    --accent-link: #0969da;
+    --accent-active-bg: rgba(9, 105, 218, 0.06);
+    --btn-primary-bg: #1f883d;
+    --btn-primary-hover: #1a7f37;
+    --btn-primary-border: rgba(31, 35, 40, 0.15);
+    --btn-primary-text: #ffffff;
+    --danger-fg: #cf222e;
+    --focus-ring: rgba(9, 105, 218, 0.3);
+    --shadow-card: 0 1px 0 rgba(31, 35, 40, 0.04);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-default);
+    margin: 0;
+    padding: 28px 24px 56px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
   .container {
     max-width: 1120px;
     margin: 0 auto;
   }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-muted);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+    min-width: 0;
+  }
+
+  .brand svg {
+    flex-shrink: 0;
+    color: var(--text-primary);
+  }
+
+  .brand-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toolbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-subtle);
+    color: var(--text-default);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .btn-control:hover {
+    background-color: var(--bg-subtle-hover);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+
+  .btn-control:focus-visible,
+  .btn-primary:focus-visible,
+  .btn-link:focus-visible,
+  .card:focus-visible,
+  td.tag-cell a:focus-visible {
+    outline: 2px solid var(--accent-link);
+    outline-offset: 2px;
+  }
+
   .search-box {
     display: flex;
     gap: 12px;
     margin-bottom: 24px;
   }
-  input {
+
+  input[type="text"] {
     flex: 1;
+    min-width: 0;
+    height: 42px;
     padding: 10px 14px;
     border-radius: 6px;
-    border: 1px solid #30363d;
-    background: #161b22;
-    color: #f0f6fc;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
     font-size: 15px;
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   }
-  input:focus {
-    border-color: #58a6ff;
+
+  input[type="text"]::placeholder {
+    color: var(--text-muted);
   }
+
+  input[type="text"]:focus {
+    border-color: var(--accent-link);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+    background-color: var(--bg-canvas);
+  }
+
   .btn-primary {
-    padding: 10px 20px;
+    height: 42px;
+    padding: 0 20px;
     border-radius: 6px;
-    border: 1px solid rgba(240, 246, 252, 0.1);
-    background: #238636;
-    color: #fff;
+    border: 1px solid var(--btn-primary-border);
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    font-family: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
   }
+
   .btn-primary:hover {
-    background: #2ea043;
+    background-color: var(--btn-primary-hover);
   }
+
+  .btn-primary:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     gap: 12px;
     margin-bottom: 36px;
   }
+
+  .grid:empty {
+    margin-bottom: 0;
+  }
+
   .card {
-    background: #161b22;
-    border: 1px solid #30363d;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
     border-radius: 8px;
     padding: 14px 16px;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
   }
-  .card:hover, .card.active {
-    border-color: #58a6ff;
-    background: #1c2128;
+
+  .card:hover {
+    border-color: var(--accent-link);
+    background-color: var(--bg-surface-hover);
   }
+
+  .card.active {
+    border-color: var(--accent-link);
+    background-color: var(--accent-active-bg);
+    box-shadow: inset 0 0 0 1px var(--accent-link);
+  }
+
   .card h3 {
     margin: 0 0 6px 0;
     font-size: 15px;
     font-weight: 600;
-    color: #58a6ff;
+    color: var(--accent-link);
     word-break: break-word;
   }
-  .card p {
+
+  .card-meta {
     margin: 0;
     font-size: 12px;
-    color: #8b949e;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
   }
+
   .table-header-bar {
     display: flex;
     justify-content: space-between;
@@ -84,290 +288,755 @@
     gap: 12px;
     margin-bottom: 16px;
   }
+
   .header-left {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
   }
+
   .header-left h2 {
-    margin: 0;
+    margin: 0 4px 0 0;
     font-size: 20px;
     font-weight: 600;
-    color: #f0f6fc;
+    color: var(--text-primary);
+    word-break: break-word;
   }
+
   .btn-link {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 5px 12px;
+    height: 32px;
+    padding: 0 12px;
     border-radius: 6px;
-    border: 1px solid #30363d;
-    background: #21262d;
-    color: #c9d1d9;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-subtle);
+    color: var(--text-default);
     font-size: 12px;
     font-weight: 500;
     text-decoration: none;
-    transition: border-color 0.15s, background 0.15s, color 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
   }
+
   .btn-link:hover {
-    background: #30363d;
-    border-color: #8b949e;
-    color: #f0f6fc;
+    background-color: var(--bg-subtle-hover);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
   }
+
   .total-summary {
     font-size: 14px;
-    color: #8b949e;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
   }
+
   .total-summary strong {
-    color: #f0f6fc;
+    color: var(--text-primary);
     font-size: 16px;
+    font-weight: 600;
   }
+
   .table-wrapper {
-    background: #161b22;
-    border: 1px solid #30363d;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
     border-radius: 8px;
     overflow-x: auto;
+    box-shadow: var(--shadow-card);
   }
+
   table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
+    background-color: var(--bg-canvas);
   }
+
   th {
-    background: #1c2128;
-    color: #8b949e;
-    font-size: 11px;
+    background-color: var(--bg-table-head);
+    color: var(--text-muted);
+    font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.02em;
     padding: 16px 24px;
-    border-bottom: 1px solid #30363d;
+    border-bottom: 1px solid var(--border-default);
     white-space: nowrap;
   }
+
   td {
-    padding: 18px 24px;
-    border-bottom: 1px solid #21262d;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border-muted);
     font-size: 14px;
-    color: #8b949e;
+    color: var(--text-muted);
     vertical-align: top;
   }
+
   tr:last-child td {
     border-bottom: none;
   }
-  tr:hover td {
-    background: rgba(255, 255, 255, 0.02);
+
+  tbody tr:hover td {
+    background-color: var(--bg-row-hover);
   }
+
+  th.num-col,
+  td.num-col {
+    text-align: right;
+  }
+
+  td.date-col {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  td.tag-cell {
+    white-space: nowrap;
+  }
+
   td.tag-cell a {
-    color: #f0f6fc;
+    color: var(--text-primary);
     font-weight: 600;
     text-decoration: none;
   }
+
   td.tag-cell a:hover {
-    color: #58a6ff;
+    color: var(--accent-link);
     text-decoration: underline;
   }
-  .asset-line {
-    margin-bottom: 6px;
-    color: #c9d1d9;
+
+  td.name-col {
+    color: var(--text-default);
+    min-width: 160px;
   }
-  .asset-line:last-child {
-    margin-bottom: 0;
-  }
+
+  .asset-line,
   .num-line {
-    margin-bottom: 6px;
-    color: #c9d1d9;
-    font-variant-numeric: tabular-nums;
+    line-height: 22px;
+    min-height: 22px;
+    margin-bottom: 8px;
+    white-space: nowrap;
   }
+
+  .asset-line:last-child,
   .num-line:last-child {
     margin-bottom: 0;
   }
-  .total-col {
-    color: #f0f6fc;
-    font-weight: 500;
+
+  .asset-line {
+    color: var(--text-default);
+  }
+
+  .num-line {
+    color: var(--text-default);
     font-variant-numeric: tabular-nums;
   }
-  .empty {
-    color: #8b949e;
+
+  .total-col {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .status-msg {
+    margin: 0;
+    color: var(--text-muted);
     font-size: 14px;
   }
+
+  .status-msg.error {
+    color: var(--danger-fg);
+  }
+
   .empty-actions {
     display: flex;
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
+    padding: 20px 24px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
   }
+
   .welcome-hint {
     text-align: center;
-    padding: 48px 16px;
-    color: #8b949e;
+    padding: 52px 24px;
+    color: var(--text-muted);
     font-size: 15px;
-    border: 1px dashed #30363d;
+    border: 1px dashed var(--border-default);
     border-radius: 8px;
+    background-color: var(--bg-surface);
+  }
+
+  .welcome-hint b {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      padding: 20px 16px 40px;
+    }
+
+    .topbar {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+    }
+
+    .brand {
+      font-size: 16px;
+    }
+
+    .search-box {
+      flex-direction: column;
+    }
+
+    .btn-primary {
+      width: 100%;
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
   }
 </style>
 </head>
 <body>
 <div class="container">
+  <header class="topbar">
+    <h1 class="brand">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path>
+      </svg>
+      <span class="brand-text" id="brandTitle">GitHub Releases Dashboard</span>
+    </h1>
+    <div class="toolbar-controls">
+      <button type="button" class="btn-control" id="langToggle" onclick="toggleLang()"></button>
+      <button type="button" class="btn-control" id="themeToggle" onclick="toggleTheme()"></button>
+    </div>
+  </header>
+
   <div class="search-box">
-    <input type="text" id="username" placeholder="Введите никнейм на GitHub (например, c7ay)..." autofocus />
-    <button class="btn-primary" onclick="loadRepos()">Загрузить репозитории</button>
+    <input type="text" id="username" autocomplete="off" spellcheck="false" autofocus />
+    <button type="button" class="btn-primary" id="loadBtn" onclick="loadRepos()"></button>
   </div>
+
   <div id="repos" class="grid"></div>
-  <div id="stats">
-    <div class="welcome-hint">Укажите логин пользователя GitHub выше и нажмите <b>Enter</b> или кнопку загрузки, чтобы увидеть его проекты и статистику релизов.</div>
-  </div>
+  <div id="stats"></div>
 </div>
 
 <script>
-const API_HOST = ['https:', '', ['api', 'github', 'com'].join('.')].join('/');
-const WEB_HOST = ['https:', '', ['github', 'com'].join('.')].join('/');
-let currentUser = '';
+const API_HOST = 'https://api.github.com';
+const WEB_HOST = 'https://github.com';
+const STORAGE_LANG_KEY = 'gh_releases_lang';
+const STORAGE_THEME_KEY = 'gh_releases_theme';
 
-document.getElementById('username').addEventListener('keydown', function(e) {
-  if (e.key === 'Enter') loadRepos();
-});
+const I18N = {
+  ru: {
+    pageTitle: 'Статистика релизов GitHub',
+    brandTitle: 'GitHub Releases Dashboard',
+    placeholder: 'Введите никнейм на GitHub (например, c7ay)...',
+    loadBtn: 'Загрузить репозитории',
+    welcomeHtml: 'Укажите логин пользователя GitHub выше и нажмите <b>Enter</b> или кнопку загрузки, чтобы увидеть его проекты и статистику релизов.',
+    loadingRepos: 'Загрузка репозиториев...',
+    loadingReleases: 'Загрузка релизов для <b>{repo}</b>...',
+    errorPrefix: 'Ошибка: ',
+    apiErrorPrefix: 'Ошибка API: ',
+    networkErrorPrefix: 'Ошибка сети: ',
+    userNotFound: 'пользователь не найден',
+    noPublicRepos: 'У пользователя <b>{user}</b> нет публичных репозиториев.',
+    updatedLabel: 'Обновлён',
+    noReleases: 'У репозитория <b>{repo}</b> пока нет релизов.',
+    projectPageBtn: 'Страница проекта ↗',
+    allReleasesBtn: 'Все релизы ↗',
+    allTimeTotal: 'Всего скачиваний за всё время:',
+    openReleaseTitle: 'Открыть релиз на GitHub',
+    colDate: 'Дата релиза',
+    colTag: 'Тег',
+    colName: 'Название',
+    colAsset: 'Файлы',
+    colDownloads: 'Скачивания',
+    colTotal: 'Всего скачиваний',
+    langSwitchLabel: 'RU',
+    langSwitchTitle: 'Переключить на английский (EN)',
+    themeDarkLabel: 'Тёмная',
+    themeLightLabel: 'Светлая',
+    themeToLightTitle: 'Переключить на светлую тему',
+    themeToDarkTitle: 'Переключить на тёмную тему',
+    locale: 'ru-RU'
+  },
+  en: {
+    pageTitle: 'GitHub Releases Dashboard',
+    brandTitle: 'GitHub Releases Dashboard',
+    placeholder: 'Enter GitHub username (e.g., c7ay)...',
+    loadBtn: 'Load Repositories',
+    welcomeHtml: 'Enter a GitHub username above and press <b>Enter</b> or click the load button to inspect repositories and release download statistics.',
+    loadingRepos: 'Loading repositories...',
+    loadingReleases: 'Loading releases for <b>{repo}</b>...',
+    errorPrefix: 'Error: ',
+    apiErrorPrefix: 'API error: ',
+    networkErrorPrefix: 'Network error: ',
+    userNotFound: 'user not found',
+    noPublicRepos: 'User <b>{user}</b> has no public repositories.',
+    updatedLabel: 'Updated',
+    noReleases: 'Repository <b>{repo}</b> has no releases yet.',
+    projectPageBtn: 'Project Page ↗',
+    allReleasesBtn: 'All Releases ↗',
+    allTimeTotal: 'All-time total downloads:',
+    openReleaseTitle: 'Open release on GitHub',
+    colDate: 'Release Date',
+    colTag: 'Tag',
+    colName: 'Name',
+    colAsset: 'Asset',
+    colDownloads: 'Downloads',
+    colTotal: 'Total Downloads',
+    langSwitchLabel: 'EN',
+    langSwitchTitle: 'Switch to Russian (RU)',
+    themeDarkLabel: 'Dark',
+    themeLightLabel: 'Light',
+    themeToLightTitle: 'Switch to light theme',
+    themeToDarkTitle: 'Switch to dark theme',
+    locale: 'en-US'
+  }
+};
+
+const ICON_GLOBE = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM5.78 8.75a9.64 9.64 0 0 0 1.363 4.177c.255.426.542.832.857 1.215.245-.296.551-.705.857-1.215A9.64 9.64 0 0 0 10.22 8.75Zm4.44-1.5a9.64 9.64 0 0 0-1.363-4.177c-.307-.51-.612-.919-.857-1.215a9.927 9.927 0 0 0-.857 1.215A9.64 9.64 0 0 0 5.78 7.25Zm-5.944 1.5H1.543a6.507 6.507 0 0 0 4.666 5.5c-.123-.181-.24-.365-.352-.552-.715-1.192-1.437-2.874-1.581-4.948Zm-2.733-1.5h2.733c.144-2.074.866-3.756 1.58-4.948.12-.197.237-.381.353-.552a6.507 6.507 0 0 0-4.666 5.5Zm10.181 1.5c-.144 2.074-.866 3.756-1.58 4.948-.12.197-.237.381-.353.552a6.507 6.507 0 0 0 4.666-5.5Zm2.733-1.5a6.507 6.507 0 0 0-4.666-5.5c.123.181.24.365.352.552.715 1.192 1.437 2.874 1.581 4.948Z"></path></svg>';
+const ICON_SUN = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm4.596-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"></path></svg>';
+const ICON_MOON = '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"></path></svg>';
+
+const appState = {
+  lang: detectInitialLang(),
+  theme: detectInitialTheme(),
+  currentUser: '',
+  reposStatus: 'idle', // 'idle' | 'loading' | 'loaded' | 'empty' | 'error'
+  repos: [],
+  reposError: null,
+  selectedRepo: '',
+  releasesStatus: 'idle', // 'idle' | 'loading' | 'loaded' | 'empty' | 'error'
+  releases: [],
+  releasesError: null,
+  reposRequestId: 0,
+  releasesRequestId: 0
+};
+
+function detectInitialLang() {
+  try {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY);
+    if (saved === 'ru' || saved === 'en') return saved;
+  } catch (e) {}
+  const browserLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  return browserLang.startsWith('ru') ? 'ru' : 'en';
+}
+
+function detectInitialTheme() {
+  try {
+    const saved = localStorage.getItem(STORAGE_THEME_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch (e) {}
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+    return 'light';
+  }
+  return 'dark';
+}
+
+function t(key) {
+  return I18N[appState.lang][key];
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatNumber(num) {
+  return Number(num || 0).toLocaleString(t('locale'));
+}
+
+function formatShortDate(isoString) {
+  if (!isoString) return '—';
+  return new Date(isoString).toLocaleDateString(t('locale'));
+}
+
+function applyTheme(theme) {
+  appState.theme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  renderControls();
+}
+
+function toggleTheme() {
+  const next = appState.theme === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(STORAGE_THEME_KEY, next);
+  } catch (e) {}
+  applyTheme(next);
+}
+
+function toggleLang() {
+  const next = appState.lang === 'ru' ? 'en' : 'ru';
+  appState.lang = next;
+  try {
+    localStorage.setItem(STORAGE_LANG_KEY, next);
+  } catch (e) {}
+  document.documentElement.setAttribute('lang', next);
+  renderAll();
+}
+
+function renderControls() {
+  document.title = t('pageTitle');
+  document.getElementById('brandTitle').textContent = t('brandTitle');
+
+  const inputEl = document.getElementById('username');
+  inputEl.placeholder = t('placeholder');
+
+  const loadBtn = document.getElementById('loadBtn');
+  loadBtn.textContent = t('loadBtn');
+
+  const langBtn = document.getElementById('langToggle');
+  langBtn.innerHTML = `${ICON_GLOBE}<span>${t('langSwitchLabel')}</span>`;
+  langBtn.title = t('langSwitchTitle');
+  langBtn.setAttribute('aria-label', t('langSwitchTitle'));
+
+  const themeBtn = document.getElementById('themeToggle');
+  if (appState.theme === 'dark') {
+    themeBtn.innerHTML = `${ICON_MOON}<span>${t('themeDarkLabel')}</span>`;
+    themeBtn.title = t('themeToLightTitle');
+    themeBtn.setAttribute('aria-label', t('themeToLightTitle'));
+  } else {
+    themeBtn.innerHTML = `${ICON_SUN}<span>${t('themeLightLabel')}</span>`;
+    themeBtn.title = t('themeToDarkTitle');
+    themeBtn.setAttribute('aria-label', t('themeToDarkTitle'));
+  }
+}
+
+function renderRepos() {
+  const reposDiv = document.getElementById('repos');
+
+  if (appState.reposStatus === 'idle') {
+    reposDiv.innerHTML = '';
+    return;
+  }
+
+  if (appState.reposStatus === 'loading') {
+    reposDiv.innerHTML = `<p class="status-msg">${t('loadingRepos')}</p>`;
+    return;
+  }
+
+  if (appState.reposStatus === 'error') {
+    const err = appState.reposError || { type: 'api', message: '' };
+    const prefix = err.type === 'network' ? t('networkErrorPrefix') : t('errorPrefix');
+    const msg = err.message ? escapeHtml(err.message) : t('userNotFound');
+    reposDiv.innerHTML = `<p class="status-msg error">${prefix}${msg}</p>`;
+    return;
+  }
+
+  if (appState.reposStatus === 'empty') {
+    reposDiv.innerHTML = `<p class="status-msg">${t('noPublicRepos').replace('{user}', escapeHtml(appState.currentUser))}</p>`;
+    return;
+  }
+
+  reposDiv.innerHTML = '';
+  const fragment = document.createDocumentFragment();
+
+  appState.repos.forEach(repo => {
+    const card = document.createElement('div');
+    card.className = 'card' + (repo.name === appState.selectedRepo ? ' active' : '');
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.innerHTML = `<h3>${escapeHtml(repo.name)}</h3><p class="card-meta">⭐ ${formatNumber(repo.stargazers_count)} · ${t('updatedLabel')}: ${formatShortDate(repo.updated_at)}</p>`;
+
+    const selectRepo = () => {
+      if (appState.selectedRepo === repo.name && appState.releasesStatus === 'loaded') {
+        return;
+      }
+      appState.selectedRepo = repo.name;
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      loadReleases(repo.name);
+    };
+
+    card.addEventListener('click', selectRepo);
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectRepo();
+      }
+    });
+
+    fragment.appendChild(card);
+  });
+
+  reposDiv.appendChild(fragment);
+}
+
+function renderStats() {
+  const statsDiv = document.getElementById('stats');
+
+  if (appState.reposStatus === 'idle' && appState.releasesStatus === 'idle') {
+    statsDiv.innerHTML = `<div class="welcome-hint">${t('welcomeHtml')}</div>`;
+    return;
+  }
+
+  if (appState.releasesStatus === 'idle') {
+    statsDiv.innerHTML = '';
+    return;
+  }
+
+  const repoName = appState.selectedRepo;
+  const repoUrl = `${WEB_HOST}/${encodeURIComponent(appState.currentUser)}/${encodeURIComponent(repoName)}`;
+  const releasesUrl = `${repoUrl}/releases`;
+
+  if (appState.releasesStatus === 'loading') {
+    statsDiv.innerHTML = `<p class="status-msg">${t('loadingReleases').replace('{repo}', escapeHtml(repoName))}</p>`;
+    return;
+  }
+
+  if (appState.releasesStatus === 'error') {
+    const err = appState.releasesError || { type: 'api', message: '' };
+    const prefix = err.type === 'network' ? t('networkErrorPrefix') : t('apiErrorPrefix');
+    statsDiv.innerHTML = `<p class="status-msg error">${prefix}${escapeHtml(err.message)}</p>`;
+    return;
+  }
+
+  if (appState.releasesStatus === 'empty') {
+    statsDiv.innerHTML = `
+      <div class="empty-actions">
+        <span class="status-msg">${t('noReleases').replace('{repo}', escapeHtml(repoName))}</span>
+        <a href="${repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-link">${t('projectPageBtn')}</a>
+        <a href="${releasesUrl}" target="_blank" rel="noopener noreferrer" class="btn-link">${t('allReleasesBtn')}</a>
+      </div>`;
+    return;
+  }
+
+  let grandTotal = 0;
+  let rows = '';
+
+  appState.releases.forEach(rel => {
+    const dateStr = rel.published_at ? rel.published_at.slice(0, 10) : '—';
+    const relName = rel.name || rel.tag_name;
+    const tagUrl = `${releasesUrl}/tag/${encodeURIComponent(rel.tag_name)}`;
+    let relTotal = 0;
+    let assetsHtml = '';
+    let downloadsHtml = '';
+
+    if (rel.assets && rel.assets.length > 0) {
+      rel.assets.forEach(asset => {
+        const count = Number(asset.download_count || 0);
+        relTotal += count;
+        assetsHtml += `<div class="asset-line">${escapeHtml(asset.name)}</div>`;
+        downloadsHtml += `<div class="num-line">${formatNumber(count)}</div>`;
+      });
+    } else {
+      assetsHtml = '<div class="asset-line status-msg">—</div>';
+      downloadsHtml = `<div class="num-line status-msg">${formatNumber(0)}</div>`;
+    }
+
+    grandTotal += relTotal;
+
+    rows += `<tr>
+      <td class="date-col">${escapeHtml(dateStr)}</td>
+      <td class="tag-cell"><a href="${tagUrl}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(t('openReleaseTitle'))}">${escapeHtml(rel.tag_name)}</a></td>
+      <td class="name-col">${escapeHtml(relName)}</td>
+      <td>${assetsHtml}</td>
+      <td class="num-col">${downloadsHtml}</td>
+      <td class="num-col total-col">${formatNumber(relTotal)}</td>
+    </tr>`;
+  });
+
+  statsDiv.innerHTML = `
+    <div class="table-header-bar">
+      <div class="header-left">
+        <h2>${escapeHtml(repoName)}</h2>
+        <a href="${repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-link">${t('projectPageBtn')}</a>
+        <a href="${releasesUrl}" target="_blank" rel="noopener noreferrer" class="btn-link">${t('allReleasesBtn')}</a>
+      </div>
+      <div class="total-summary">${t('allTimeTotal')} <strong>${formatNumber(grandTotal)}</strong></div>
+    </div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>${t('colDate')}</th>
+            <th>${t('colTag')}</th>
+            <th>${t('colName')}</th>
+            <th>${t('colAsset')}</th>
+            <th class="num-col">${t('colDownloads')}</th>
+            <th class="num-col">${t('colTotal')}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderAll() {
+  renderControls();
+  renderRepos();
+  renderStats();
+}
 
 async function loadRepos() {
   const inputEl = document.getElementById('username');
-  currentUser = inputEl.value.trim();
-  if (!currentUser) {
+  const username = inputEl.value.trim();
+
+  if (!username) {
     inputEl.focus();
     return;
   }
 
-  const reposDiv = document.getElementById('repos');
-  const statsDiv = document.getElementById('stats');
-  reposDiv.innerHTML = '<p class="empty">Загрузка репозиториев...</p>';
-  statsDiv.innerHTML = '';
+  appState.currentUser = username;
+  appState.selectedRepo = '';
+  appState.repos = [];
+  appState.reposError = null;
+  appState.reposStatus = 'loading';
+  appState.releases = [];
+  appState.releasesError = null;
+  appState.releasesStatus = 'idle';
+
+  const reqId = ++appState.reposRequestId;
+  appState.releasesRequestId++;
 
   try {
-    const res = await fetch(`${API_HOST}/users/${currentUser}/repos?per_page=100&sort=updated`);
-    const repos = await res.json();
-    if (!Array.isArray(repos)) {
-      reposDiv.innerHTML = `<p class="empty">Ошибка: ${repos.message || 'пользователь не найден'}</p>`;
-      return;
+    if (window.location.protocol !== 'file:') {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('user', username);
+      window.history.replaceState({}, '', nextUrl);
     }
+  } catch (e) {}
 
-    if (!repos.length) {
-      reposDiv.innerHTML = `<p class="empty">У пользователя <b>${currentUser}</b> нет публичных репозиториев.</p>`;
-      return;
-    }
+  renderRepos();
+  renderStats();
 
-    reposDiv.innerHTML = '';
-    repos.forEach(repo => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = `<h3>${repo.name}</h3><p>⭐ ${repo.stargazers_count} • Обновлён: ${new Date(repo.updated_at).toLocaleDateString()}</p>`;
-      card.onclick = () => {
-        document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
-        card.classList.add('active');
-        loadReleases(repo.name);
+  try {
+    const res = await fetch(`${API_HOST}/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`);
+    const data = await res.json();
+
+    if (reqId !== appState.reposRequestId) return;
+
+    if (!res.ok || !Array.isArray(data)) {
+      appState.reposStatus = 'error';
+      appState.reposError = {
+        type: 'api',
+        message: data && data.message ? data.message : ''
       };
-      reposDiv.appendChild(card);
-    });
+      renderRepos();
+      return;
+    }
+
+    if (data.length === 0) {
+      appState.reposStatus = 'empty';
+      renderRepos();
+      return;
+    }
+
+    appState.repos = data;
+    appState.reposStatus = 'loaded';
+    renderRepos();
   } catch (e) {
-    reposDiv.innerHTML = `<p class="empty">Ошибка сети: ${e.message}</p>`;
+    if (reqId !== appState.reposRequestId) return;
+    appState.reposStatus = 'error';
+    appState.reposError = {
+      type: 'network',
+      message: e.message || String(e)
+    };
+    renderRepos();
   }
 }
 
 async function loadReleases(repoName) {
-  const statsDiv = document.getElementById('stats');
-  const repoUrl = `${WEB_HOST}/${currentUser}/${repoName}`;
-  const releasesUrl = `${repoUrl}/releases`;
+  appState.selectedRepo = repoName;
+  appState.releases = [];
+  appState.releasesError = null;
+  appState.releasesStatus = 'loading';
 
-  statsDiv.innerHTML = `<p class="empty">Загрузка релизов для <b>${repoName}</b>...</p>`;
+  const reqId = ++appState.releasesRequestId;
+  renderStats();
 
   try {
-    const res = await fetch(`${API_HOST}/repos/${currentUser}/${repoName}/releases?per_page=100`);
-    const releases = await res.json();
+    const res = await fetch(`${API_HOST}/repos/${encodeURIComponent(appState.currentUser)}/${encodeURIComponent(repoName)}/releases?per_page=100`);
+    const data = await res.json();
 
-    if (!Array.isArray(releases)) {
-      statsDiv.innerHTML = `<p class="empty">Ошибка API: ${releases.message}</p>`;
+    if (reqId !== appState.releasesRequestId) return;
+
+    if (!res.ok || !Array.isArray(data)) {
+      appState.releasesStatus = 'error';
+      appState.releasesError = {
+        type: 'api',
+        message: data && data.message ? data.message : ''
+      };
+      renderStats();
       return;
     }
 
-    if (!releases.length) {
-      statsDiv.innerHTML = `
-        <div class="empty-actions">
-          <span class="empty">У репозитория <b>${repoName}</b> пока нет релизов.</span>
-          <a href="${repoUrl}" target="_blank" rel="noopener" class="btn-link">Страница проекта ↗</a>
-          <a href="${releasesUrl}" target="_blank" rel="noopener" class="btn-link">Раздел релизов ↗</a>
-        </div>`;
+    if (data.length === 0) {
+      appState.releasesStatus = 'empty';
+      renderStats();
       return;
     }
 
-    let grandTotal = 0;
-    let rows = '';
-
-    releases.forEach(rel => {
-      const dateStr = rel.published_at ? rel.published_at.slice(0, 10) : '—';
-      const relName = rel.name || rel.tag_name;
-      const tagUrl = `${releasesUrl}/tag/${encodeURIComponent(rel.tag_name)}`;
-      let relTotal = 0;
-      let assetsHtml = '';
-      let downloadsHtml = '';
-
-      if (rel.assets && rel.assets.length > 0) {
-        rel.assets.forEach(a => {
-          relTotal += a.download_count;
-          assetsHtml += `<div class="asset-line">${a.name}</div>`;
-          downloadsHtml += `<div class="num-line">${a.download_count}</div>`;
-        });
-      } else {
-        assetsHtml = '<div class="empty">—</div>';
-        downloadsHtml = '<div class="empty">0</div>';
-      }
-
-      grandTotal += relTotal;
-
-      rows += `<tr>
-        <td>${dateStr}</td>
-        <td class="tag-cell"><a href="${tagUrl}" target="_blank" rel="noopener" title="Открыть релиз на GitHub">${rel.tag_name}</a></td>
-        <td>${relName}</td>
-        <td>${assetsHtml}</td>
-        <td>${downloadsHtml}</td>
-        <td class="total-col">${relTotal}</td>
-      </tr>`;
-    });
-
-    statsDiv.innerHTML = `
-      <div class="table-header-bar">
-        <div class="header-left">
-          <h2>${repoName}</h2>
-          <a href="${repoUrl}" target="_blank" rel="noopener" class="btn-link">Страница проекта ↗</a>
-          <a href="${releasesUrl}" target="_blank" rel="noopener" class="btn-link">Все релизы ↗</a>
-        </div>
-        <div class="total-summary">Всего скачиваний за всё время: <strong>${grandTotal}</strong></div>
-      </div>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Release Date</th>
-              <th>Tag</th>
-              <th>Name</th>
-              <th>Asset</th>
-              <th>Downloads</th>
-              <th>Total Downloads</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
+    appState.releases = data;
+    appState.releasesStatus = 'loaded';
+    renderStats();
   } catch (e) {
-    statsDiv.innerHTML = `<p class="empty">Ошибка загрузки: ${e.message}</p>`;
+    if (reqId !== appState.releasesRequestId) return;
+    appState.releasesStatus = 'error';
+    appState.releasesError = {
+      type: 'network',
+      message: e.message || String(e)
+    };
+    renderStats();
   }
 }
 
-window.onload = function() {
-  const params = new URLSearchParams(window.location.search);
-  const userParam = params.get('user');
-  if (userParam) {
-    document.getElementById('username').value = userParam;
+document.getElementById('username').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
     loadRepos();
   }
-};
+});
+
+if (window.matchMedia) {
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+  const onSystemThemeChange = function(e) {
+    try {
+      const saved = localStorage.getItem(STORAGE_THEME_KEY);
+      if (saved === 'light' || saved === 'dark') return;
+    } catch (err) {}
+    applyTheme(e.matches ? 'light' : 'dark');
+  };
+  if (mediaQuery.addEventListener) {
+    mediaQuery.addEventListener('change', onSystemThemeChange);
+  } else if (mediaQuery.addListener) {
+    mediaQuery.addListener(onSystemThemeChange);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  document.documentElement.setAttribute('lang', appState.lang);
+  applyTheme(appState.theme);
+  renderAll();
+
+  const params = new URLSearchParams(window.location.search);
+  const userParam = params.get('user');
+  if (userParam && userParam.trim()) {
+    document.getElementById('username').value = userParam.trim();
+    loadRepos();
+  }
+});
 </script>
 </body>
 </html>
