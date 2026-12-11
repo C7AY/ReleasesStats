@@ -25,6 +25,51 @@ const THEMES = {
     ringTrack: '#eaeef2',
     ringProgress: '#0969da',
     error: '#cf222e'
+  },
+  dimmed: {
+    bg: '#22272e',
+    border: '#444c56',
+    title: '#f47067',
+    text: '#adbac7',
+    textStrong: '#cdd9e5',
+    muted: '#768390',
+    icon: '#539bf5',
+    ringTrack: '#2d333b',
+    ringProgress: '#f47067',
+    error: '#e5534b'
+  }
+};
+
+const ACCENT_PRESETS = {
+  dark: {
+    pink: '#fe428e',
+    blue: '#58a6ff',
+    green: '#3fb950',
+    purple: '#bc8cff',
+    orange: '#ffa657',
+    red: '#ff7b72',
+    cyan: '#39c5cf',
+    gold: '#e3b341'
+  },
+  light: {
+    pink: '#bf3989',
+    blue: '#0969da',
+    green: '#1a7f37',
+    purple: '#8250df',
+    orange: '#bc4c00',
+    red: '#cf222e',
+    cyan: '#0550ae',
+    gold: '#9a6700'
+  },
+  dimmed: {
+    pink: '#ec6cb9',
+    blue: '#539bf5',
+    green: '#57ab5a',
+    purple: '#b083f0',
+    orange: '#e0823d',
+    red: '#f47067',
+    cyan: '#39c5cf',
+    gold: '#c69026'
   }
 };
 
@@ -44,8 +89,6 @@ const I18N = {
     miniPopular: 'MOST POPULAR',
     miniTopRank: 'TOP #{rank} REPO',
     miniRepo: 'REPOSITORY',
-    miniDownloads: '{n} downloads',
-    miniReleases: '{n} releases',
     miniEmpty: 'No repository at rank #{rank}',
     errorTitle: 'Unable to load release stats',
     missingUser: 'Missing required "user" query parameter.',
@@ -69,8 +112,6 @@ const I18N = {
     miniPopular: 'ПОПУЛЯРНЫЙ РЕЛИЗ',
     miniTopRank: 'ТОП #{rank} РЕПО',
     miniRepo: 'РЕПОЗИТОРИЙ',
-    miniDownloads: '{n} скач.',
-    miniReleases: '{n} рел.',
     miniEmpty: 'Нет репозитория на позиции #{rank}',
     errorTitle: 'Не удалось загрузить статистику',
     missingUser: 'Не указан обязательный параметр "user".',
@@ -107,6 +148,75 @@ function formatCompact(num) {
     return String(val).replace(/\.0$/, '') + 'k';
   }
   return String(n);
+}
+
+function pluralRu(n, one, few, many) {
+  const abs = Math.abs(Math.trunc(Number(n) || 0)) % 100;
+  const mod10 = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (mod10 > 1 && mod10 < 5) return few;
+  if (mod10 === 1) return one;
+  return many;
+}
+
+function formatDownloadsLabel(count, langKey) {
+  const formatted = formatCompact(count);
+  if (langKey === 'ru') {
+    return `${formatted} скач.`;
+  }
+  return Number(count) === 1 ? '1 download' : `${formatted} downloads`;
+}
+
+function formatReleasesLabel(count, langKey) {
+  const n = Number(count || 0);
+  if (langKey === 'ru') {
+    return `${n} ${pluralRu(n, 'релиз', 'релиза', 'релизов')}`;
+  }
+  return n === 1 ? '1 release' : `${n} releases`;
+}
+
+function parseColor(raw, themeKey) {
+  if (!raw) return null;
+  const cleaned = String(raw).trim().toLowerCase();
+  const presets = ACCENT_PRESETS[themeKey] || ACCENT_PRESETS.dark;
+  if (presets[cleaned]) {
+    return presets[cleaned];
+  }
+  const hex = cleaned.startsWith('#') ? cleaned.slice(1) : cleaned;
+  if (/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(hex)) {
+    return `#${hex}`;
+  }
+  return null;
+}
+
+function resolveTheme(query) {
+  const rawTheme = String(query.theme || 'dark').toLowerCase();
+  const themeKey = THEMES[rawTheme] ? rawTheme : 'dark';
+  const theme = { ...THEMES[themeKey] };
+
+  const customAccent = parseColor(query.accent || query.color, themeKey);
+  if (customAccent) {
+    theme.title = customAccent;
+    theme.ringProgress = customAccent;
+    theme.icon = customAccent;
+  }
+
+  const customIcon = parseColor(query.icon, themeKey);
+  if (customIcon) {
+    theme.icon = customIcon;
+  }
+
+  const customBg = parseColor(query.bg, themeKey);
+  if (customBg) {
+    theme.bg = customBg;
+  }
+
+  const customBorder = parseColor(query.border, themeKey);
+  if (customBorder) {
+    theme.border = customBorder;
+  }
+
+  return theme;
 }
 
 function formatRepoTagCount(repoName, tag, count, maxLen) {
@@ -318,7 +428,7 @@ const ICONS = {
   arrowUpRight: 'M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z'
 };
 
-function resolvePick({ user, repo, pick, stats, labels }) {
+function resolvePick({ user, repo, pick, stats, labels, langKey }) {
   const safeUser = encodeURIComponent(user);
 
   if (repo) {
@@ -326,8 +436,8 @@ function resolvePick({ user, repo, pick, stats, labels }) {
       kicker: labels.miniRepo,
       icon: ICONS.repo,
       repoName: repo,
-      rightTop: labels.miniDownloads.replace('{n}', formatCompact(stats.totalDownloads)),
-      rightBottom: labels.miniReleases.replace('{n}', String(stats.totalReleases)),
+      rightTop: formatDownloadsLabel(stats.totalDownloads, langKey),
+      rightBottom: formatReleasesLabel(stats.totalReleases, langKey),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(repo)}/releases`,
       empty: false
     };
@@ -350,8 +460,8 @@ function resolvePick({ user, repo, pick, stats, labels }) {
       kicker: labels.miniLatest,
       icon: ICONS.clock,
       repoName: r.repo,
-      rightTop: `${truncate(r.tag, 10)}`,
-      rightBottom: labels.miniDownloads.replace('{n}', formatCompact(r.downloads)),
+      rightTop: `${truncate(r.tag, 12)}`,
+      rightBottom: formatDownloadsLabel(r.downloads, langKey),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
       empty: false
     };
@@ -374,8 +484,8 @@ function resolvePick({ user, repo, pick, stats, labels }) {
       kicker: labels.miniPopular,
       icon: ICONS.star,
       repoName: r.repo,
-      rightTop: `${truncate(r.tag, 10)}`,
-      rightBottom: labels.miniDownloads.replace('{n}', formatCompact(r.downloads)),
+      rightTop: `${truncate(r.tag, 12)}`,
+      rightBottom: formatDownloadsLabel(r.downloads, langKey),
       url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(r.repo)}/releases/tag/${encodeURIComponent(r.tag)}`,
       empty: false
     };
@@ -401,8 +511,8 @@ function resolvePick({ user, repo, pick, stats, labels }) {
     kicker: labels.miniTopRank.replace('{rank}', String(rank)),
     icon: ICONS.repo,
     repoName: item.name,
-    rightTop: labels.miniDownloads.replace('{n}', formatCompact(item.downloads)),
-    rightBottom: labels.miniReleases.replace('{n}', String(item.releasesCount)),
+    rightTop: formatDownloadsLabel(item.downloads, langKey),
+    rightBottom: formatReleasesLabel(item.releasesCount, langKey),
     url: `${WEB_BASE}/${safeUser}/${encodeURIComponent(item.name)}/releases`,
     empty: false
   };
@@ -411,7 +521,7 @@ function resolvePick({ user, repo, pick, stats, labels }) {
 function renderMiniCardSvg({ data, theme }) {
   const titleColor = data.empty ? theme.muted : theme.title;
 
-  return `<svg width="315" height="59" viewBox="0 0 315 59" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
+  return `<svg width="315" height="62" viewBox="0 0 315 62" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(data.repoName)}">
   <style>
     .mini-kicker {
       font: 700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -433,15 +543,15 @@ function renderMiniCardSvg({ data, theme }) {
       font-variant-numeric: tabular-nums;
     }
   </style>
-  <rect x="0.5" y="0.5" width="314" height="58" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
-  <svg x="16" y="13" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
+  <rect x="0.5" y="0.5" width="314" height="61" rx="8" fill="${theme.bg}" stroke="${theme.border}" />
+  <svg x="16" y="14" width="13" height="13" viewBox="0 0 16 16" fill="${theme.icon}">
     <path d="${data.icon}" />
   </svg>
-  <text x="34" y="23" class="mini-kicker">${escapeXml(data.kicker)}</text>
-  <text x="16" y="44" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
-  <text x="279" y="23" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
-  <text x="279" y="43" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
-  <svg x="288" y="13" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
+  <text x="34" y="24" class="mini-kicker">${escapeXml(data.kicker)}</text>
+  <text x="16" y="46" class="mini-title">${escapeXml(truncate(data.repoName, 21))}</text>
+  <text x="279" y="24" text-anchor="end" class="mini-stat">${escapeXml(data.rightTop)}</text>
+  <text x="279" y="45" text-anchor="end" class="mini-sub">${escapeXml(data.rightBottom)}</text>
+  <svg x="288" y="14" width="12" height="12" viewBox="0 0 16 16" fill="${theme.muted}">
     <path d="${ICONS.arrowUpRight}" />
   </svg>
 </svg>`;
@@ -614,10 +724,9 @@ module.exports = async function handler(req, res) {
   const view = String(query.view || 'card').toLowerCase() === 'mini' ? 'mini' : 'card';
   const pick = String(query.pick || 'top1').toLowerCase();
   const isRedirect = query.go === '1' || query.go === 'true';
-  const themeKey = String(query.theme || 'dark').toLowerCase() === 'light' ? 'light' : 'dark';
   const langKey = String(query.lang || 'en').toLowerCase() === 'ru' ? 'ru' : 'en';
 
-  const theme = THEMES[themeKey];
+  const theme = resolveTheme(query);
   const labels = I18N[langKey];
 
   if (!user) {
@@ -657,13 +766,13 @@ module.exports = async function handler(req, res) {
     const stats = computeStats(result.releases);
 
     if (isRedirect) {
-      const picked = resolvePick({ user, repo, pick, stats, labels });
+      const picked = resolvePick({ user, repo, pick, stats, labels, langKey });
       res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
       return res.redirect(302, picked.url);
     }
 
     if (view === 'mini') {
-      const picked = resolvePick({ user, repo, pick, stats, labels });
+      const picked = resolvePick({ user, repo, pick, stats, labels, langKey });
       const svg = renderMiniCardSvg({ data: picked, theme });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600');
